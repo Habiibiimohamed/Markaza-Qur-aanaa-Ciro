@@ -41,6 +41,7 @@ import { RolePortals } from './portals/RolePortals';
 import { GoogleCalendarDrivePanel } from './enterprise/GoogleCalendarDrivePanel';
 import { MultiTenantRegistrationShell } from './shared/MultiTenantRegistrationShell';
 import { ModalDialog } from './admin/AdminShared';
+import { PortalLinksCard } from './PortalLinksCard';
 
 interface AuthPortalProps {
   lang: Language;
@@ -797,6 +798,10 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
             {lang === 'om' ? 'Google’iin Itti Fufi' : 'Continue with Google'}
           </button>
         </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 pb-16">
+        <PortalLinksCard lang={lang} navigate={navigate} />
       </div>
     </div>
   );

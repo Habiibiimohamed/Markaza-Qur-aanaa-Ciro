@@ -16,15 +16,17 @@
   --color-status-error: #B42318;
   --color-status-success: #16803C;
 
-  --font-display: "Poppins", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Fraunces", "Amiri", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-arabic: "Noto Naskh Arabic", "Traditional Arabic", serif;
+  --font-arabic: "Amiri", "Traditional Arabic", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     overflow-x: hidden;
+    font-size: 16px;
   }
 
   body {
@@ -32,11 +34,29 @@
     color: var(--color-ink);
     background-color: #ffffff;
     overflow-x: hidden;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    font-weight: 700;
+    line-height: 1.12;
+  }
+
+  h2 {
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  button, a, input, select, textarea {
+    font-family: var(--font-sans);
   }
 
   :focus-visible {
@@ -45,8 +65,23 @@
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .font-arabic {
   font-family: var(--font-arabic);
+  line-height: 2.05;
+}
+
+.font-mushaf {
+  font-family: var(--font-arabic);
+  line-height: 2.35;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Subtle Islamic eight-point star geometric background lattice in deep blue & gold */

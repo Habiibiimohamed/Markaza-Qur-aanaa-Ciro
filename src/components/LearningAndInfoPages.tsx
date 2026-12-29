@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
   BookOpen,
@@ -39,6 +39,26 @@ import {
 import { EditorialTileArt } from './GeometricArt';
 import { PageBanner } from './Layout';
 
+const CampusMap = lazy(() => import('./CampusMap'));
+const QuranAudioPlayer = lazy(() =>
+  import('./QuranAudioPlayer').then((m) => ({ default: m.QuranAudioPlayer }))
+);
+const ExamAndQuizSuite = lazy(() =>
+  import('./ExamAndQuizSuite').then((m) => ({ default: m.ExamAndQuizSuite }))
+);
+const VoiceRecorder = lazy(() =>
+  import('./VoiceRecorder').then((m) => ({ default: m.VoiceRecorder }))
+);
+const MushafReader = lazy(() =>
+  import('./MushafReader').then((m) => ({ default: m.MushafReader }))
+);
+
+const ToolFallback: React.FC = () => (
+  <div className="p-12 rounded-2xl border border-slate-200 bg-[#F2F5F9] text-center text-sm text-slate-600">
+    Loading learning studio...
+  </div>
+);
+
 export const ELearningPage: React.FC<{
   lang: Language;
   courses: CourseItem[];
@@ -47,6 +67,7 @@ export const ELearningPage: React.FC<{
 }> = ({ lang, courses, user, navigate }) => {
   const [activeCourseId, setActiveCourseId] = useState<string>(courses[0]?.id || 'course-tajweed-101');
   const [activeLessonId, setActiveLessonId] = useState<string>('tj-1');
+  const [studioTab, setStudioTab] = useState<'lessons' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
   const [progress, setProgress] = useState<Record<string, LearnerProgress>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState<number | null>(null);
@@ -161,6 +182,58 @@ export const ELearningPage: React.FC<{
           )}
         </div>
 
+        {/* Studio Tool Tabs */}
+        <div className="flex flex-wrap gap-1.5 p-1.5 bg-[#F2F5F9] border border-slate-200 rounded-xl">
+          {(
+            [
+              { id: 'lessons', om: 'Koorsiiwwan', en: 'Courses & Lessons' },
+              { id: 'audio', om: 'Sagalee Qur’aanaa', en: 'Quran Audio Player' },
+              { id: 'exams', om: 'Qormaata & Anti-Phish', en: 'Quiz & Exam Runner' },
+              { id: 'recorder', om: 'Waraabbii Sagalee', en: 'Voice Recorder' },
+              { id: 'mushaf', om: 'Mushafa & PDF', en: 'Mushaf Quran / PDF' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setStudioTab(item.id)}
+              className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                studioTab === item.id
+                  ? 'bg-[#0B2545] text-[#E5C97B]'
+                  : 'text-slate-700 hover:bg-white hover:text-[#0B2545]'
+              }`}
+            >
+              {lang === 'om' ? item.om : item.en}
+            </button>
+          ))}
+        </div>
+
+        {studioTab === 'audio' && (
+          <Suspense fallback={<ToolFallback />}>
+            <QuranAudioPlayer lang={lang} />
+          </Suspense>
+        )}
+
+        {studioTab === 'exams' && (
+          <Suspense fallback={<ToolFallback />}>
+            <ExamAndQuizSuite lang={lang} />
+          </Suspense>
+        )}
+
+        {studioTab === 'recorder' && (
+          <Suspense fallback={<ToolFallback />}>
+            <VoiceRecorder lang={lang} />
+          </Suspense>
+        )}
+
+        {studioTab === 'mushaf' && (
+          <Suspense fallback={<ToolFallback />}>
+            <MushafReader lang={lang} />
+          </Suspense>
+        )}
+
+        {studioTab === 'lessons' && (
+        <>
         {/* Course Selector Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {courses.map((course) => (
@@ -329,6 +402,8 @@ export const ELearningPage: React.FC<{
             </div>
           </div>
         )}
+        </>
+        )}
       </div>
     </div>
   );
@@ -395,15 +470,24 @@ export const LibraryPage: React.FC<{
               </button>
             ))}
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t(UI_COPY.common.search, lang)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm min-h-[42px]"
-            />
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => navigate('mushaf')}
+              className="px-4 py-2 rounded-lg bg-[#C8A44D] text-[#071A33] text-xs font-bold hover:bg-[#E5C97B] min-h-[42px] whitespace-nowrap cursor-pointer"
+            >
+              {lang === 'om' ? 'Mushafa Qur’aanaa Bani' : 'Open Mushaf Reader / PDF'}
+            </button>
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t(UI_COPY.common.search, lang)}
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm min-h-[42px]"
+              />
+            </div>
           </div>
         </div>
 
@@ -671,25 +755,15 @@ export const ContactPage: React.FC<{
             </div>
           </div>
 
-          <div className="border border-gray-200 rounded-xl overflow-hidden">
-            <EditorialTileArt
-              arabic="موقع المركز"
-              label={settings.address}
-              variant="emerald"
-              className="aspect-[16/9] rounded-none"
-            />
-            <div className="p-4 bg-white flex items-center justify-between">
-              <span className="text-xs text-[#6B7280]">Google Maps</span>
-              <a
-                href={sanitizeExternalUrl(settings.mapUrl)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-semibold text-[#0B2545] hover:text-[#A68432]"
-              >
-                {lang === 'om' ? 'Kaartaa Bani' : 'Open Map'}
-              </a>
-            </div>
-          </div>
+          <Suspense
+            fallback={
+              <div className="h-[320px] rounded-xl border border-slate-200 bg-[#F2F5F9] flex items-center justify-center text-xs text-slate-600">
+                {lang === 'om' ? 'Kaartaa fe’aa jira...' : 'Loading map...'}
+              </div>
+            }
+          >
+            <CampusMap lang={lang} heightClass="h-[320px]" />
+          </Suspense>
         </div>
 
         <div className="lg:col-span-7 bg-white border border-gray-200 rounded-xl p-6 sm:p-8">

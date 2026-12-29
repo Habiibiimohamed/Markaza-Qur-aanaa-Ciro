@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { signInWithPopup, signOut, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import {
@@ -14,6 +14,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   LayoutTemplate,
+  Link2,
   Loader2,
   LogOut,
   Mail,
@@ -50,9 +51,7 @@ import {
   DEFAULT_HOMEPAGE_CMS,
   loadAdminConsoleExtendedData,
 } from '../lib/adminConsoleService';
-import { WorkspacePanel } from './WorkspacePanel';
 import { InlineNotice, ModalDialog } from './admin/AdminShared';
-import { AdminOverview } from './admin/AdminOverview';
 import { CoursesModule, StudentsModule, TeachersModule } from './admin/AdminAcademicModules';
 import {
   BooksModule,
@@ -67,11 +66,43 @@ import {
   MessagesModule,
 } from './admin/AdminCmsAndComm';
 import { AdminSettingsModule } from './admin/AdminSettingsModule';
-import { GoogleCalendarDrivePanel } from './enterprise/GoogleCalendarDrivePanel';
-import { MultiTenantHub } from './enterprise/MultiTenantHub';
-import { AcademicOpsPanel } from './enterprise/AcademicOpsPanel';
-import { MultiTenantRegistrationShell } from './shared/MultiTenantRegistrationShell';
 import { CENTER_LOGO_URL } from './GeometricArt';
+
+const AdminOverview = lazy(() =>
+  import('./admin/AdminOverview').then((m) => ({ default: m.AdminOverview }))
+);
+const WorkspacePanel = lazy(() =>
+  import('./WorkspacePanel').then((m) => ({ default: m.WorkspacePanel }))
+);
+const GoogleCalendarDrivePanel = lazy(() =>
+  import('./enterprise/GoogleCalendarDrivePanel').then((m) => ({
+    default: m.GoogleCalendarDrivePanel,
+  }))
+);
+const MultiTenantHub = lazy(() =>
+  import('./enterprise/MultiTenantHub').then((m) => ({ default: m.MultiTenantHub }))
+);
+const AcademicOpsPanel = lazy(() =>
+  import('./enterprise/AcademicOpsPanel').then((m) => ({ default: m.AcademicOpsPanel }))
+);
+const MultiTenantRegistrationShell = lazy(() =>
+  import('./shared/MultiTenantRegistrationShell').then((m) => ({
+    default: m.MultiTenantRegistrationShell,
+  }))
+);
+const ExamAndQuizSuite = lazy(() =>
+  import('./ExamAndQuizSuite').then((m) => ({ default: m.ExamAndQuizSuite }))
+);
+const PortalLinksCard = lazy(() =>
+  import('./PortalLinksCard').then((m) => ({ default: m.PortalLinksCard }))
+);
+
+const AdminPanelFallback: React.FC = () => (
+  <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-slate-600">
+    <Loader2 className="w-6 h-6 animate-spin text-[#0B2545]" />
+    <p className="text-xs font-medium">Loading panel...</p>
+  </div>
+);
 
 interface AdminDashboardProps {
   lang: Language;
@@ -121,6 +152,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [showMultiTenantModal, setShowMultiTenantModal] = useState(false);
   const [showOpsModal, setShowOpsModal] = useState(false);
+  const [showExamsModal, setShowExamsModal] = useState(false);
+  const [showLinksModal, setShowLinksModal] = useState(false);
   const [showRegistrationModal, setShowRegistrationModal] = useState(false);
   const [selectedOrgId, setSelectedOrgId] = useState('all');
   const [selectedBranchId, setSelectedBranchId] = useState('all');
@@ -528,6 +561,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setShowExamsModal(true)}
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#F2F5F9] border border-slate-300 rounded-lg hover:bg-slate-200"
+              title="Online Exams, Bulk Question Import & Anti-Phish Shield"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0B2545]" />
+              <span className="hidden xl:inline">Exams</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLinksModal(true)}
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#F2F5F9] border border-slate-300 rounded-lg hover:bg-slate-200"
+              title="Student, Teacher, Public & Admin Portal Links"
+            >
+              <Link2 className="w-3.5 h-3.5 text-[#0B2545]" />
+              <span className="hidden xl:inline">Links</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowWorkspaceModal(true)}
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#C8A44D]/15 border border-[#C8A44D]/40 rounded-lg hover:bg-[#C8A44D]/25"
             >
@@ -565,18 +616,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
 
           {section === 'dashboard' && (
-            <AdminOverview
-              teachers={teachers}
-              userProfiles={userProfiles}
-              admissions={admissions}
-              courses={ext.courses}
-              books={ext.books}
-              liveSessions={ext.liveSessions}
-              messages={messages}
-              recordings={ext.recordings}
-              onNavigateSection={switchSection}
-              onOpenWorkspace={() => setShowWorkspaceModal(true)}
-            />
+            <Suspense fallback={<AdminPanelFallback />}>
+              <AdminOverview
+                teachers={teachers}
+                userProfiles={userProfiles}
+                admissions={admissions}
+                courses={ext.courses}
+                books={ext.books}
+                liveSessions={ext.liveSessions}
+                messages={messages}
+                recordings={ext.recordings}
+                onNavigateSection={switchSection}
+                onOpenWorkspace={() => setShowWorkspaceModal(true)}
+              />
+            </Suspense>
           )}
 
           {section === 'courses' && (
@@ -707,10 +760,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         maxWidth="max-w-5xl"
         onClose={() => setShowWorkspaceModal(false)}
       >
-        <WorkspacePanel
-          admissions={admissions}
-          onNotify={(msg) => notify(msg, 'success')}
-        />
+        <Suspense fallback={<AdminPanelFallback />}>
+          <WorkspacePanel
+            admissions={admissions}
+            onNotify={(msg) => notify(msg, 'success')}
+          />
+        </Suspense>
       </ModalDialog>
 
       {/* Google Calendar & Automated Drive Backups Modal */}
@@ -721,18 +776,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         maxWidth="max-w-5xl"
         onClose={() => setShowCalendarModal(false)}
       >
-        <GoogleCalendarDrivePanel
-          courses={ext.courses}
-          admissions={admissions}
-          teachers={teachers}
-          books={ext.books}
-          liveSessions={ext.liveSessions}
-          announcements={ext.announcements}
-          brandName={settings.brandName}
-          roleLabel="admin"
-          onRefreshCms={() => refreshAll(false)}
-          onNotify={notify}
-        />
+        <Suspense fallback={<AdminPanelFallback />}>
+          <GoogleCalendarDrivePanel
+            courses={ext.courses}
+            admissions={admissions}
+            teachers={teachers}
+            books={ext.books}
+            liveSessions={ext.liveSessions}
+            announcements={ext.announcements}
+            brandName={settings.brandName}
+            roleLabel="admin"
+            onRefreshCms={() => refreshAll(false)}
+            onNotify={notify}
+          />
+        </Suspense>
       </ModalDialog>
 
       {/* Multi-Tenant Hub: Switcher, Branches Directory, PostgreSQL RLS Schema, Roadmap */}
@@ -743,22 +800,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         maxWidth="max-w-6xl"
         onClose={() => setShowMultiTenantModal(false)}
       >
-        <MultiTenantHub
-          selectedOrgId={selectedOrgId}
-          selectedBranchId={selectedBranchId}
-          onSelectOrg={setSelectedOrgId}
-          onSelectBranch={setSelectedBranchId}
-          liveCounts={{
-            students: userProfiles.filter((u) => u.role === 'student').length,
-            teachers: teachers.length,
-            courses: ext.courses.length,
-            admissions: admissions.length,
-          }}
-          onOpenRegistration={() => {
-            setShowMultiTenantModal(false);
-            setShowRegistrationModal(true);
-          }}
-        />
+        <Suspense fallback={<AdminPanelFallback />}>
+          <MultiTenantHub
+            selectedOrgId={selectedOrgId}
+            selectedBranchId={selectedBranchId}
+            onSelectOrg={setSelectedOrgId}
+            onSelectBranch={setSelectedBranchId}
+            liveCounts={{
+              students: userProfiles.filter((u) => u.role === 'student').length,
+              teachers: teachers.length,
+              courses: ext.courses.length,
+              admissions: admissions.length,
+            }}
+            onOpenRegistration={() => {
+              setShowMultiTenantModal(false);
+              setShowRegistrationModal(true);
+            }}
+          />
+        </Suspense>
       </ModalDialog>
 
       {/* Academic Operations: Billing, Hifz Tracker, Tri-Calendar Timetable */}
@@ -769,21 +828,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         maxWidth="max-w-6xl"
         onClose={() => setShowOpsModal(false)}
       >
-        <AcademicOpsPanel
-          activeBranchId={selectedBranchId}
-          onNotify={notify}
-        />
+        <Suspense fallback={<AdminPanelFallback />}>
+          <AcademicOpsPanel
+            activeBranchId={selectedBranchId}
+            onNotify={notify}
+          />
+        </Suspense>
+      </ModalDialog>
+
+      {/* Online Exams, Bulk Question Import & Anti-Phish Shield */}
+      <ModalDialog
+        open={showExamsModal}
+        title="Online Exam Suite & Anti-Phish Shield"
+        subtitle="Manage the question bank, bulk import CSV/JSON questions, configure Anti-Phish Shield, and run timed assessments."
+        maxWidth="max-w-6xl"
+        onClose={() => setShowExamsModal(false)}
+      >
+        <Suspense fallback={<AdminPanelFallback />}>
+          <ExamAndQuizSuite lang="en" />
+        </Suspense>
+      </ModalDialog>
+
+      {/* Dedicated Portal & Registration Links */}
+      <ModalDialog
+        open={showLinksModal}
+        title="Dedicated Portal & Registration Links"
+        subtitle="Share separate direct URLs for Student Registration, Teacher Registration, Public Portal, and Admin Console."
+        maxWidth="max-w-3xl"
+        onClose={() => setShowLinksModal(false)}
+      >
+        <Suspense fallback={<AdminPanelFallback />}>
+          <PortalLinksCard
+            lang="en"
+            navigate={(route, param) => {
+              setShowLinksModal(false);
+              navigate(route, param);
+            }}
+          />
+        </Suspense>
       </ModalDialog>
 
       {/* Shared Multi-Tenant Registration Shell */}
-      <MultiTenantRegistrationShell
-        open={showRegistrationModal}
-        onClose={() => setShowRegistrationModal(false)}
-        context="admin"
-        existingEmails={userProfiles.map((u) => u.email)}
-        existingPhones={admissions.map((a) => a.phone)}
-        onCompleted={(summary) => notify(summary, 'success')}
-      />
+      {showRegistrationModal && (
+        <Suspense fallback={null}>
+          <MultiTenantRegistrationShell
+            open={showRegistrationModal}
+            onClose={() => setShowRegistrationModal(false)}
+            context="admin"
+            existingEmails={userProfiles.map((u) => u.email)}
+            existingPhones={admissions.map((a) => a.phone)}
+            onCompleted={(summary) => notify(summary, 'success')}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -18,6 +18,9 @@ export type PageRoute =
   | 'contact'
   | 'privacy'
   | 'auth'
+  | 'register-student'
+  | 'register-teacher'
+  | 'mushaf'
   | 'admin'
   | 'not-found';
 

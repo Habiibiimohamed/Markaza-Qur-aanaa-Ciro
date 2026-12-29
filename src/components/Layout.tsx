@@ -467,7 +467,28 @@ export const Footer: React.FC<{
           © {new Date().getFullYear()} {settings.brandName}.{' '}
           {lang === 'om' ? 'Mirgi hundi seeraan eegamaa dha.' : 'All rights reserved.'}
         </p>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+          <button
+            type="button"
+            onClick={() => navigate('register-student')}
+            className="hover:text-[#E5C97B] transition-colors cursor-pointer"
+          >
+            {lang === 'om' ? 'Galmee Barataa' : 'Student Registration'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('register-teacher')}
+            className="hover:text-[#E5C97B] transition-colors cursor-pointer"
+          >
+            {lang === 'om' ? 'Galmee Barsiisaa' : 'Teacher Registration'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('mushaf')}
+            className="hover:text-[#E5C97B] transition-colors cursor-pointer"
+          >
+            {lang === 'om' ? 'Mushafa Qur’aanaa' : 'Mushaf Quran'}
+          </button>
           <button
             type="button"
             onClick={() => navigate('privacy')}

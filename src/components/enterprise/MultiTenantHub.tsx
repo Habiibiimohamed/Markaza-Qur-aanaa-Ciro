@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
@@ -19,6 +19,8 @@ import {
 } from '../../data/multiTenantData';
 import { MULTI_TENANT_POSTGRES_SCHEMA_SQL } from '../../docs/multiTenantPostgresSchema';
 import { KpiCard, StatusBadge } from '../admin/AdminShared';
+
+const CampusMap = lazy(() => import('../CampusMap'));
 
 interface MultiTenantHubProps {
   selectedOrgId: string;
@@ -217,48 +219,64 @@ export const MultiTenantHub: React.FC<MultiTenantHubProps> = ({
       )}
 
       {subTab === 'branches' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {visibleBranches.map((b) => (
-            <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="text-[10px] font-mono font-bold text-[#A68432] uppercase">{b.code}</span>
-                  <h4 className="text-base font-bold text-[#0B2545]">{b.name}</h4>
-                  <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3.5 h-3.5" />
-                    {b.city}, {b.country}
-                  </p>
-                </div>
-                <StatusBadge label={b.mode} tone={b.mode === 'Online' ? 'navy' : 'emerald'} />
+        <div className="space-y-5">
+          <Suspense
+            fallback={
+              <div className="h-[340px] rounded-xl border border-slate-200 bg-[#F2F5F9] flex items-center justify-center text-xs text-slate-600">
+                Loading interactive branch map...
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs bg-[#F2F5F9] p-3 rounded-lg">
-                <div>
-                  <span className="text-slate-500 block">Timezone</span>
-                  <span className="font-semibold text-[#0B2545]">{b.timezone}</span>
+            }
+          >
+            <CampusMap
+              branches={visibleBranches}
+              selectedBranchId={selectedBranchId}
+              onSelectBranch={onSelectBranch}
+              heightClass="h-[340px]"
+            />
+          </Suspense>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visibleBranches.map((b) => (
+              <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-[#A68432] uppercase">{b.code}</span>
+                    <h4 className="text-base font-bold text-[#0B2545]">{b.name}</h4>
+                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      {b.city}, {b.country}
+                    </p>
+                  </div>
+                  <StatusBadge label={b.mode} tone={b.mode === 'Online' ? 'navy' : 'emerald'} />
                 </div>
-                <div>
-                  <span className="text-slate-500 block">Default Currency</span>
-                  <span className="font-semibold text-[#0B2545]">{b.currency}</span>
+                <div className="grid grid-cols-2 gap-2 text-xs bg-[#F2F5F9] p-3 rounded-lg">
+                  <div>
+                    <span className="text-slate-500 block">Timezone</span>
+                    <span className="font-semibold text-[#0B2545]">{b.timezone}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Default Currency</span>
+                    <span className="font-semibold text-[#0B2545]">{b.currency}</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-500 block">Calendar Systems</span>
+                    <span className="font-semibold text-[#0B2545]">{b.calendarSystem}</span>
+                  </div>
                 </div>
-                <div className="col-span-2">
-                  <span className="text-slate-500 block">Calendar Systems</span>
-                  <span className="font-semibold text-[#0B2545]">{b.calendarSystem}</span>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                  <span className="text-slate-500 inline-flex items-center gap-1">
+                    <Phone className="w-3 h-3" /> {b.phone}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectBranch(b.id)}
+                    className="font-semibold text-[#0B2545] hover:text-[#C8A44D]"
+                  >
+                    Focus Branch →
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                <span className="text-slate-500 inline-flex items-center gap-1">
-                  <Phone className="w-3 h-3" /> {b.phone}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSelectBranch(b.id)}
-                  className="font-semibold text-[#0B2545] hover:text-[#C8A44D]"
-                >
-                  Focus Branch →
-                </button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 

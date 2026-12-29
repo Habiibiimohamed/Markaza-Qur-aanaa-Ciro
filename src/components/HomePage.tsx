@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ArrowRight,
   Award,
@@ -23,6 +23,8 @@ import { t, UI_COPY } from '../data/translations';
 import { sanitizeExternalUrl } from '../lib/crypto';
 import { EditorialTileArt, HeroCalligraphyPanel } from './GeometricArt';
 import { DailyVerseWidget } from './DailyVerseWidget';
+
+const CampusMap = lazy(() => import('./CampusMap'));
 
 interface HomePageProps {
   lang: Language;
@@ -538,6 +540,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Google Maps
               </a>
             </div>
+          </div>
+          <div className="lg:col-span-12 pt-2">
+            <Suspense
+              fallback={
+                <div className="h-[320px] rounded-xl border border-slate-200 bg-white flex items-center justify-center text-xs text-slate-600">
+                  {lang === 'om' ? 'Kaartaa dameewwanii fe’aa jira...' : 'Loading branch map...'}
+                </div>
+              }
+            >
+              <CampusMap lang={lang} heightClass="h-[320px]" />
+            </Suspense>
           </div>
         </div>
       </section>
