@@ -1,0 +1,6 @@
+{
+  "name": "Markaza Qur'aanaa",
+  "description": "Public portal website and admission system for Markaza Qur'aanaa in Afaan Oromoo and English, featuring Quranic education programs, news, library, e-learning, and a protected admin CMS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

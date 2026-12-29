@@ -1,0 +1,789 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { signInWithPopup, signOut, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import {
+  BookOpen,
+  Building2,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  CreditCard,
+  Disc3,
+  ExternalLink,
+  GraduationCap,
+  LayoutDashboard,
+  LayoutTemplate,
+  Loader2,
+  LogOut,
+  Mail,
+  Megaphone,
+  Menu,
+  Radio,
+  Settings,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import {
+  AdminSection,
+  AdmissionApplication,
+  ContactMessage,
+  Language,
+  PageRoute,
+  SiteSettings,
+  TeacherItem,
+  UserProfile,
+} from '../types';
+import { DEFAULT_SETTINGS } from '../data/defaults';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL, db, googleProvider } from '../lib/firebase';
+import {
+  adminLoadDashboardData,
+  adminLoadUserProfiles,
+  adminSeedDefaultPortalContent,
+} from '../lib/portalService';
+import {
+  AdminConsoleExtendedData,
+  DEFAULT_ADMIN_SETTINGS,
+  DEFAULT_HOMEPAGE_CMS,
+  loadAdminConsoleExtendedData,
+} from '../lib/adminConsoleService';
+import { WorkspacePanel } from './WorkspacePanel';
+import { InlineNotice, ModalDialog } from './admin/AdminShared';
+import { AdminOverview } from './admin/AdminOverview';
+import { CoursesModule, StudentsModule, TeachersModule } from './admin/AdminAcademicModules';
+import {
+  BooksModule,
+  LiveSessionsModule,
+  RecordingsModule,
+  VideosModule,
+} from './admin/AdminMediaModules';
+import {
+  AdmissionsModule,
+  AnnouncementsModule,
+  HomepageCmsModule,
+  MessagesModule,
+} from './admin/AdminCmsAndComm';
+import { AdminSettingsModule } from './admin/AdminSettingsModule';
+import { GoogleCalendarDrivePanel } from './enterprise/GoogleCalendarDrivePanel';
+import { MultiTenantHub } from './enterprise/MultiTenantHub';
+import { AcademicOpsPanel } from './enterprise/AcademicOpsPanel';
+import { MultiTenantRegistrationShell } from './shared/MultiTenantRegistrationShell';
+import { CENTER_LOGO_URL } from './GeometricArt';
+
+interface AdminDashboardProps {
+  lang: Language;
+  user: User | null;
+  authReady: boolean;
+  initialSection?: string;
+  onContentUpdated: () => Promise<void>;
+  navigate: (route: PageRoute, param?: string) => void;
+}
+
+const SIDEBAR_ITEMS: { id: AdminSection; label: string; icon: React.ReactNode }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
+  { id: 'courses', label: 'Courses', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+  { id: 'live-sessions', label: 'Live Sessions', icon: <Radio className="w-4 h-4 shrink-0" /> },
+  { id: 'teachers', label: 'Teachers', icon: <Users className="w-4 h-4 shrink-0" /> },
+  { id: 'students', label: 'Students', icon: <GraduationCap className="w-4 h-4 shrink-0" /> },
+  { id: 'videos', label: 'Videos', icon: <Video className="w-4 h-4 shrink-0" /> },
+  { id: 'books', label: 'Books', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+  { id: 'recordings', label: 'Recordings', icon: <Disc3 className="w-4 h-4 shrink-0" /> },
+  { id: 'homepage', label: 'Homepage CMS', icon: <LayoutTemplate className="w-4 h-4 shrink-0" /> },
+  { id: 'announcements', label: 'Announcements', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
+  { id: 'messages', label: 'Messages', icon: <Mail className="w-4 h-4 shrink-0" /> },
+  { id: 'admissions', label: 'Admissions', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
+  { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 shrink-0" /> },
+];
+
+const VALID_SECTIONS = new Set<AdminSection>(SIDEBAR_ITEMS.map((i) => i.id));
+
+function resolveSection(raw?: string): AdminSection {
+  if (raw && VALID_SECTIONS.has(raw as AdminSection)) {
+    return raw as AdminSection;
+  }
+  return 'dashboard';
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  user,
+  authReady,
+  initialSection,
+  onContentUpdated,
+  navigate,
+}) => {
+  const [section, setSection] = useState<AdminSection>(() => resolveSection(initialSection));
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [showMultiTenantModal, setShowMultiTenantModal] = useState(false);
+  const [showOpsModal, setShowOpsModal] = useState(false);
+  const [showRegistrationModal, setShowRegistrationModal] = useState(false);
+  const [selectedOrgId, setSelectedOrgId] = useState('all');
+  const [selectedBranchId, setSelectedBranchId] = useState('all');
+
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const [loadingData, setLoadingData] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(
+    null
+  );
+
+  // Core data from portalService
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
+  const [admissions, setAdmissions] = useState<AdmissionApplication[]>([]);
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [userProfiles, setUserProfiles] = useState<UserProfile[]>([]);
+
+  // Extended data from adminConsoleService
+  const [ext, setExt] = useState<AdminConsoleExtendedData>({
+    courses: [],
+    books: [],
+    liveSessions: [],
+    videos: [],
+    topics: [],
+    recordings: [],
+    announcements: [],
+    homepageCms: DEFAULT_HOMEPAGE_CMS,
+    adminSettings: DEFAULT_ADMIN_SETTINGS,
+  });
+
+  useEffect(() => {
+    setSection(resolveSection(initialSection));
+  }, [initialSection]);
+
+  const notify = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
+    setNotice({ tone, message });
+    window.setTimeout(() => {
+      setNotice((prev) => (prev?.message === message ? null : prev));
+    }, 5000);
+  }, []);
+
+  const switchSection = useCallback((next: AdminSection) => {
+    setSection(next);
+    setMobileOpen(false);
+    const nextHash = `#/admin/${next}`;
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+  }, []);
+
+  // Verify admin role
+  useEffect(() => {
+    let active = true;
+    const verify = async () => {
+      if (!user) {
+        if (active) setIsAdmin(false);
+        return;
+      }
+      setCheckingRole(true);
+      try {
+        const isBootstrapped =
+          user.emailVerified &&
+          user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+        if (isBootstrapped) {
+          if (active) setIsAdmin(true);
+          return;
+        }
+        const snap = await getDoc(doc(db, 'admins', user.uid));
+        if (active) setIsAdmin(snap.exists());
+      } catch {
+        if (active) setIsAdmin(false);
+      } finally {
+        if (active) setCheckingRole(false);
+      }
+    };
+    verify();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const formatAdminError = useCallback((err: unknown): string => {
+    const raw = err instanceof Error ? err.message : String(err);
+    let parsedError = raw;
+    try {
+      const parsed = JSON.parse(raw) as { error?: string };
+      if (parsed?.error) parsedError = parsed.error;
+    } catch {
+      // keep raw message
+    }
+    if (
+      parsedError.toLowerCase().includes('client is offline') ||
+      parsedError.toLowerCase().includes('unavailable')
+    ) {
+      return 'Could not reach Cloud Firestore right now. Please check your connection and try refreshing.';
+    }
+    if (parsedError.toLowerCase().includes('missing or insufficient permissions')) {
+      return 'Permission denied while reading admin data. Verify you are signed in with an authorized admin account.';
+    }
+    return parsedError || 'Failed to load admin data.';
+  }, []);
+
+  const refreshAll = useCallback(
+    async (syncPublic = true) => {
+      setLoadingData(true);
+      try {
+        const [base, profiles, extended] = await Promise.all([
+          adminLoadDashboardData(),
+          adminLoadUserProfiles().catch(() => [] as UserProfile[]),
+          loadAdminConsoleExtendedData(),
+        ]);
+        if (base) {
+          setSettings(base.settings);
+          setTeachers(base.teachers);
+          setAdmissions(base.admissions);
+          setMessages(base.messages);
+        }
+        setUserProfiles(profiles);
+        setExt(extended);
+        if (syncPublic) {
+          await onContentUpdated();
+        }
+      } catch (err) {
+        notify(formatAdminError(err), 'error');
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [formatAdminError, notify, onContentUpdated]
+  );
+
+  useEffect(() => {
+    if (isAdmin) {
+      refreshAll(false);
+    }
+  }, [isAdmin, refreshAll]);
+
+  const handleSignIn = async () => {
+    setAuthError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    navigate('home');
+  };
+
+  // Loading auth state
+  if (!authReady || checkingRole) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F2F5F9]">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#0B2545] mx-auto" />
+          <p className="text-sm font-medium text-slate-600">Verifying administrator session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Signed out or not admin
+  if (!user || !isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#071A33] p-4">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-[#C8A44D]/40 shadow-2xl overflow-hidden">
+          <div className="p-6 bg-[#0B2545] text-white text-center border-b border-[#C8A44D]/40">
+            <div className="w-12 h-12 rounded-xl bg-[#C8A44D]/15 border border-[#C8A44D] text-[#E5C97B] flex items-center justify-center mx-auto mb-3">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <h1 className="text-xl font-bold">Markaza Admin Console</h1>
+            <p className="text-xs text-slate-300 mt-1">Protected Staff &amp; CMS Portal</p>
+          </div>
+          <div className="p-6 space-y-4">
+            {user && !isAdmin ? (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800">
+                Signed in as <strong>{user.email}</strong>, which does not have administrator privileges.
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600 text-center">
+                Sign in with your verified administrator account to access courses, admissions, media, and CMS settings.
+              </p>
+            )}
+            {authError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700">
+                {authError}
+              </div>
+            )}
+            {!user ? (
+              <button
+                type="button"
+                onClick={handleSignIn}
+                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B2545] rounded-lg hover:bg-[#071A33] transition-colors"
+              >
+                Sign in with Google
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700"
+              >
+                Sign Out
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="w-full py-2 px-4 text-xs font-medium text-slate-600 hover:text-[#0B2545]"
+            >
+              ← Return to Public Portal
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentItem = SIDEBAR_ITEMS.find((i) => i.id === section) || SIDEBAR_ITEMS[0];
+  const unreadMessagesCount = messages.filter((m) => m.status === 'new').length;
+  const pendingAdmissionsCount = admissions.filter((a) => a.status === 'pending').length;
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#0B2545] text-white select-none">
+      {/* Brand header */}
+      <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={CENTER_LOGO_URL}
+            alt="Al-Furqan Logo"
+            className="w-9 h-9 rounded-full object-cover ring-1 ring-[#C8A44D] bg-white shrink-0"
+          />
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-tight truncate">Al-Furqan Admin</p>
+              <p className="text-[10px] text-[#E5C97B] tracking-wider uppercase truncate">
+                Multi-Branch CMS
+              </p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:text-white"
+          aria-label="Close sidebar"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Exact 13 Sidebar Menu Items */}
+      <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+        {SIDEBAR_ITEMS.map((item) => {
+          const active = section === item.id;
+          const badgeCount =
+            item.id === 'messages'
+              ? unreadMessagesCount
+              : item.id === 'admissions'
+              ? pendingAdmissionsCount
+              : 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => switchSection(item.id)}
+              title={collapsed ? item.label : undefined}
+              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-[#C8A44D] text-[#071A33] font-bold'
+                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                {item.icon}
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </span>
+              {!collapsed && badgeCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md ${
+                    active ? 'bg-[#071A33] text-[#E5C97B]' : 'bg-rose-500 text-white'
+                  }`}
+                >
+                  {badgeCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Pinned Logout Footer */}
+      <div className="p-2 border-t border-white/10 shrink-0 space-y-1">
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/10 rounded-lg"
+        >
+          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {!collapsed && <span>Collapse Menu</span>}
+        </button>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title={collapsed ? 'Logout' : undefined}
+          className="w-full flex items-center justify-center lg:justify-start gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-200 hover:bg-rose-600 hover:text-white transition-colors"
+        >
+          <LogOut className="w-4 h-4 shrink-0" />
+          {!collapsed && <span>Logout</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  const initials = (user.displayName || user.email || 'A')
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen flex bg-[#F2F5F9]">
+      {/* Desktop Sidebar */}
+      <aside
+        className={`hidden lg:block sticky top-0 h-screen shrink-0 transition-all duration-200 ${
+          collapsed ? 'w-16' : 'w-60'
+        }`}
+      >
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-64 h-full shadow-2xl">{sidebarContent}</div>
+          <div
+            className="flex-1 bg-[#071A33]/60 backdrop-blur-xs"
+            onClick={() => setMobileOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header */}
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-[#0B2545] hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-[#0B2545] truncate">
+                {currentItem.label}
+              </h1>
+            </div>
+            {loadingData && <Loader2 className="w-4 h-4 animate-spin text-[#C8A44D] shrink-0" />}
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowRegistrationModal(true)}
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#071A33] bg-[#C8A44D] rounded-lg hover:bg-[#E5C97B]"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Register
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCalendarModal(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#F2F5F9] border border-slate-300 rounded-lg hover:bg-slate-200"
+              title="Google Calendar & Drive Backups"
+            >
+              <Calendar className="w-3.5 h-3.5 text-[#0B2545]" />
+              <span className="hidden xl:inline">Calendar &amp; Drive</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMultiTenantModal(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#F2F5F9] border border-slate-300 rounded-lg hover:bg-slate-200"
+              title="Branches, PostgreSQL Schema & Roadmap"
+            >
+              <Building2 className="w-3.5 h-3.5 text-[#0B2545]" />
+              <span className="hidden xl:inline">Branches &amp; SQL</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOpsModal(true)}
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#F2F5F9] border border-slate-300 rounded-lg hover:bg-slate-200"
+              title="Billing, Hifz Tracker & Tri-Calendar"
+            >
+              <CreditCard className="w-3.5 h-3.5 text-[#0B2545]" />
+              <span className="hidden xl:inline">Ops</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowWorkspaceModal(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] bg-[#C8A44D]/15 border border-[#C8A44D]/40 rounded-lg hover:bg-[#C8A44D]/25"
+            >
+              Workspace
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50"
+            >
+              Site <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+              <div className="w-9 h-9 rounded-full bg-[#0B2545] text-[#E5C97B] font-bold text-xs flex items-center justify-center border border-[#C8A44D]/50">
+                {initials}
+              </div>
+              <div className="hidden md:block text-left leading-tight">
+                <p className="text-xs font-bold text-[#0B2545] truncate max-w-[140px]">
+                  {ext.adminSettings.profileName || user.displayName || 'Admin'}
+                </p>
+                <p className="text-[10px] text-slate-500 truncate max-w-[140px]">{user.email}</p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Active Module Body */}
+        <div className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          {notice && (
+            <InlineNotice
+              tone={notice.tone}
+              message={notice.message}
+              onDismiss={() => setNotice(null)}
+            />
+          )}
+
+          {section === 'dashboard' && (
+            <AdminOverview
+              teachers={teachers}
+              userProfiles={userProfiles}
+              admissions={admissions}
+              courses={ext.courses}
+              books={ext.books}
+              liveSessions={ext.liveSessions}
+              messages={messages}
+              recordings={ext.recordings}
+              onNavigateSection={switchSection}
+              onOpenWorkspace={() => setShowWorkspaceModal(true)}
+            />
+          )}
+
+          {section === 'courses' && (
+            <CoursesModule
+              courses={ext.courses}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'live-sessions' && (
+            <LiveSessionsModule
+              sessions={ext.liveSessions}
+              courses={ext.courses}
+              brandName={settings.brandName}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'teachers' && (
+            <TeachersModule
+              teachers={teachers}
+              userProfiles={userProfiles}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'students' && (
+            <StudentsModule
+              userProfiles={userProfiles}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'videos' && (
+            <VideosModule
+              videos={ext.videos}
+              courses={ext.courses}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'books' && (
+            <BooksModule
+              books={ext.books}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'recordings' && (
+            <RecordingsModule
+              courses={ext.courses}
+              topics={ext.topics}
+              recordings={ext.recordings}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'homepage' && (
+            <HomepageCmsModule
+              settings={settings}
+              homepageCms={ext.homepageCms}
+              onRefresh={refreshAll}
+              onNotify={notify}
+              onPreviewPortal={() => navigate('home')}
+            />
+          )}
+
+          {section === 'announcements' && (
+            <AnnouncementsModule
+              announcements={ext.announcements}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'messages' && (
+            <MessagesModule
+              messages={messages}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'admissions' && (
+            <AdmissionsModule
+              admissions={admissions}
+              settings={settings}
+              onRefresh={refreshAll}
+              onNotify={notify}
+            />
+          )}
+
+          {section === 'settings' && (
+            <AdminSettingsModule
+              settings={ext.adminSettings}
+              counts={{
+                teachers: teachers.length,
+                students: userProfiles.filter((u) => u.role === 'student').length,
+                courses: ext.courses.length,
+                books: ext.books.length,
+                liveSessions: ext.liveSessions.length,
+                videos: ext.videos.length,
+                recordings: ext.recordings.length,
+                announcements: ext.announcements.length,
+                messages: messages.length,
+                admissions: admissions.length,
+              }}
+              onRefresh={refreshAll}
+              onSeedDefaults={adminSeedDefaultPortalContent}
+              onNotify={notify}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Preserved Google Workspace Hub Modal */}
+      <ModalDialog
+        open={showWorkspaceModal}
+        title="Google Workspace Hub"
+        subtitle="Connect Drive, Sheets, Gmail, Slides, and Classroom (in-memory OAuth session)."
+        maxWidth="max-w-5xl"
+        onClose={() => setShowWorkspaceModal(false)}
+      >
+        <WorkspacePanel
+          admissions={admissions}
+          onNotify={(msg) => notify(msg, 'success')}
+        />
+      </ModalDialog>
+
+      {/* Google Calendar & Automated Drive Backups Modal */}
+      <ModalDialog
+        open={showCalendarModal}
+        title="Google Calendar & Automated Drive Backups"
+        subtitle="Sync live study circles & admission interviews, and back up diplomas & curriculum docs."
+        maxWidth="max-w-5xl"
+        onClose={() => setShowCalendarModal(false)}
+      >
+        <GoogleCalendarDrivePanel
+          courses={ext.courses}
+          admissions={admissions}
+          teachers={teachers}
+          books={ext.books}
+          liveSessions={ext.liveSessions}
+          announcements={ext.announcements}
+          brandName={settings.brandName}
+          roleLabel="admin"
+          onRefreshCms={() => refreshAll(false)}
+          onNotify={notify}
+        />
+      </ModalDialog>
+
+      {/* Multi-Tenant Hub: Switcher, Branches Directory, PostgreSQL RLS Schema, Roadmap */}
+      <ModalDialog
+        open={showMultiTenantModal}
+        title="Multi-Tenant Branches, PostgreSQL Schema & Roadmap"
+        subtitle="Interactive organization/branch switcher and downloadable RLS SQL blueprint."
+        maxWidth="max-w-6xl"
+        onClose={() => setShowMultiTenantModal(false)}
+      >
+        <MultiTenantHub
+          selectedOrgId={selectedOrgId}
+          selectedBranchId={selectedBranchId}
+          onSelectOrg={setSelectedOrgId}
+          onSelectBranch={setSelectedBranchId}
+          liveCounts={{
+            students: userProfiles.filter((u) => u.role === 'student').length,
+            teachers: teachers.length,
+            courses: ext.courses.length,
+            admissions: admissions.length,
+          }}
+          onOpenRegistration={() => {
+            setShowMultiTenantModal(false);
+            setShowRegistrationModal(true);
+          }}
+        />
+      </ModalDialog>
+
+      {/* Academic Operations: Billing, Hifz Tracker, Tri-Calendar Timetable */}
+      <ModalDialog
+        open={showOpsModal}
+        title="Academic Operations & Revenue"
+        subtitle="Multi-currency billing (ETB/USD/SAR/EUR), Hifz Sabaq/Sabqi/Manzil tracker, and Tri-Calendar timetable."
+        maxWidth="max-w-6xl"
+        onClose={() => setShowOpsModal(false)}
+      >
+        <AcademicOpsPanel
+          activeBranchId={selectedBranchId}
+          onNotify={notify}
+        />
+      </ModalDialog>
+
+      {/* Shared Multi-Tenant Registration Shell */}
+      <MultiTenantRegistrationShell
+        open={showRegistrationModal}
+        onClose={() => setShowRegistrationModal(false)}
+        context="admin"
+        existingEmails={userProfiles.map((u) => u.email)}
+        existingPhones={admissions.map((a) => a.phone)}
+        onCompleted={(summary) => notify(summary, 'success')}
+      />
+    </div>
+  );
+};

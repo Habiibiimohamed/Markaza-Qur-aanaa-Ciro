@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --color-royal-brand: #0B2545;
+  --color-royal-dark: #071A33;
+  --color-royal-soft: #134074;
+  --color-emerald-brand: #0B2545;
+  --color-emerald-dark: #071A33;
+  --color-emerald-soft: #134074;
+  --color-gold-brand: #C8A44D;
+  --color-gold-dark: #A68432;
+  --color-gold-soft: #F8F2E2;
+  --color-surface-light: #F2F5F9;
+  --color-ink: #1F2937;
+  --color-muted: #6B7280;
+  --color-status-error: #B42318;
+  --color-status-success: #16803C;
+
+  --font-display: "Poppins", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Noto Naskh Arabic", "Traditional Arabic", serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: #ffffff;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0B2545;
+    outline-offset: 2px;
+  }
+}
+
+.font-arabic {
+  font-family: var(--font-arabic);
+}
+
+/* Subtle Islamic eight-point star geometric background lattice in deep blue & gold */
+.pattern-royal,
+.pattern-emerald {
+  background-color: #0B2545;
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(200, 164, 77, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(19, 64, 116, 0.6) 0%, transparent 52%),
+    url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C8A44D' stroke-opacity='0.15' stroke-width='0.9'%3E%3Cpath d='M30 4l7.5 18.5L56 30l-18.5 7.5L30 56l-7.5-18.5L4 30l18.5-7.5z'/%3E%3Crect x='16' y='16' width='28' height='28' transform='rotate(45 30 30)'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.pattern-light {
+  background-color: #F2F5F9;
+  background-image:
+    url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%230B2545' stroke-opacity='0.06' stroke-width='0.8'%3E%3Cpath d='M32 6l7 19 19 7-19 7-7 19-7-19-19-7 19-7z'/%3E%3Crect x='19' y='19' width='26' height='26' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-diploma,
+  .printable-diploma * {
+    visibility: visible;
+  }
+  .printable-diploma {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    z-index: 9999;
+    background: #ffffff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

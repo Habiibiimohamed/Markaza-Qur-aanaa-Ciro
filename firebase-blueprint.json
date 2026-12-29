@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public editable configuration, copy, contact placeholders, and verified counters for Markaza Qur'aanaa.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "heroTitleOm": { "type": "string", "maxLength": 200 },
+        "heroTitleEn": { "type": "string", "maxLength": 200 },
+        "heroSubtitleOm": { "type": "string", "maxLength": 500 },
+        "heroSubtitleEn": { "type": "string", "maxLength": 500 },
+        "welcomeTitleOm": { "type": "string", "maxLength": 200 },
+        "welcomeTitleEn": { "type": "string", "maxLength": 200 },
+        "welcomeBodyOm": { "type": "string", "maxLength": 2000 },
+        "welcomeBodyEn": { "type": "string", "maxLength": 2000 },
+        "directorName": { "type": "string", "maxLength": 120 },
+        "directorTitleOm": { "type": "string", "maxLength": 160 },
+        "directorTitleEn": { "type": "string", "maxLength": 160 },
+        "directorMessageOm": { "type": "string", "maxLength": 2000 },
+        "directorMessageEn": { "type": "string", "maxLength": 2000 },
+        "historyOm": { "type": "string", "maxLength": 3000 },
+        "historyEn": { "type": "string", "maxLength": 3000 },
+        "visionOm": { "type": "string", "maxLength": 1000 },
+        "visionEn": { "type": "string", "maxLength": 1000 },
+        "missionOm": { "type": "string", "maxLength": 1000 },
+        "missionEn": { "type": "string", "maxLength": 1000 },
+        "philosophyOm": { "type": "string", "maxLength": 2000 },
+        "philosophyEn": { "type": "string", "maxLength": 2000 },
+        "enrollmentNoticeOm": { "type": "string", "maxLength": 1000 },
+        "enrollmentNoticeEn": { "type": "string", "maxLength": 1000 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 80 },
+        "whatsapp": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "officeHours": { "type": "string", "maxLength": 160 },
+        "mapUrl": { "type": "string", "maxLength": 500 },
+        "facebookUrl": { "type": "string", "maxLength": 500 },
+        "telegramUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "statsVerified": { "type": "boolean" },
+        "studentsCount": { "type": "integer" },
+        "teachersCount": { "type": "integer" },
+        "graduatesCount": { "type": "integer" },
+        "programsCount": { "type": "integer" }
+      },
+      "required": ["brandName", "heroTitleOm", "heroTitleEn", "statsVerified"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "Educational program offered by Markaza Qur'aanaa.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "arabicTitle": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["quran", "sciences", "language"] },
+        "summaryOm": { "type": "string", "maxLength": 500 },
+        "summaryEn": { "type": "string", "maxLength": 500 },
+        "descriptionOm": { "type": "string", "maxLength": 2500 },
+        "descriptionEn": { "type": "string", "maxLength": 2500 },
+        "objectivesOm": { "type": "string", "maxLength": 1000 },
+        "objectivesEn": { "type": "string", "maxLength": 1000 },
+        "levelOm": { "type": "string", "maxLength": 160 },
+        "levelEn": { "type": "string", "maxLength": 160 },
+        "durationOm": { "type": "string", "maxLength": 160 },
+        "durationEn": { "type": "string", "maxLength": 160 },
+        "eligibilityOm": { "type": "string", "maxLength": 500 },
+        "eligibilityEn": { "type": "string", "maxLength": 500 },
+        "teacherName": { "type": "string", "maxLength": 160 },
+        "orderIndex": { "type": "integer" }
+      },
+      "required": ["slug", "titleOm", "titleEn", "category", "orderIndex"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Public instructor profile approved by administration.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "roleOm": { "type": "string", "maxLength": 160 },
+        "roleEn": { "type": "string", "maxLength": 160 },
+        "qualifications": { "type": "string", "maxLength": 300 },
+        "experienceOm": { "type": "string", "maxLength": 160 },
+        "experienceEn": { "type": "string", "maxLength": 160 },
+        "subjects": { "type": "string", "maxLength": 300 },
+        "biographyOm": { "type": "string", "maxLength": 2000 },
+        "biographyEn": { "type": "string", "maxLength": 2000 },
+        "orderIndex": { "type": "integer" }
+      },
+      "required": ["fullName", "orderIndex"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Verified institutional and student milestone.",
+      "type": "object",
+      "properties": {
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "enum": ["quran_completion", "hafiz_graduates", "awards", "student_achievements", "graduations"] },
+        "yearLabel": { "type": "string", "maxLength": 60 },
+        "summaryOm": { "type": "string", "maxLength": 1000 },
+        "summaryEn": { "type": "string", "maxLength": 1000 },
+        "verifiedCountLabel": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["titleOm", "titleEn", "category"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Dynamic portal news and announcements supporting draft and published states.",
+      "type": "object",
+      "properties": {
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "category": { "type": "string", "enum": ["announcement", "education", "event", "admission"] },
+        "publicationDate": { "type": "string", "maxLength": 40 },
+        "author": { "type": "string", "maxLength": 120 },
+        "summaryOm": { "type": "string", "maxLength": 600 },
+        "summaryEn": { "type": "string", "maxLength": 600 },
+        "contentOm": { "type": "string", "maxLength": 8000 },
+        "contentEn": { "type": "string", "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "featured": { "type": "boolean" }
+      },
+      "required": ["titleOm", "titleEn", "category", "publicationDate", "status", "featured"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Categorized gallery item metadata.",
+      "type": "object",
+      "properties": {
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["education", "memorization", "exams", "graduation", "events", "activities"] },
+        "captionOm": { "type": "string", "maxLength": 500 },
+        "captionEn": { "type": "string", "maxLength": 500 },
+        "arabicAccent": { "type": "string", "maxLength": 120 },
+        "yearLabel": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["titleOm", "titleEn", "category"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Public E-Learning course preview record.",
+      "type": "object",
+      "properties": {
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "teacherName": { "type": "string", "maxLength": 160 },
+        "levelOm": { "type": "string", "maxLength": 120 },
+        "levelEn": { "type": "string", "maxLength": 120 },
+        "format": { "type": "string", "enum": ["video", "audio", "pdf", "mixed"] },
+        "accessLabelOm": { "type": "string", "maxLength": 120 },
+        "accessLabelEn": { "type": "string", "maxLength": 120 },
+        "summaryOm": { "type": "string", "maxLength": 600 },
+        "summaryEn": { "type": "string", "maxLength": 600 },
+        "lessonCount": { "type": "integer" },
+        "arabicAccent": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["titleOm", "titleEn", "format", "lessonCount"]
+    },
+    "LibraryResource": {
+      "title": "LibraryResource",
+      "description": "Digital library catalog item.",
+      "type": "object",
+      "properties": {
+        "titleOm": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "arabicTitle": { "type": "string", "maxLength": 160 },
+        "author": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["quran", "tafsir", "hadith", "fiqh", "arabic", "educational_pdfs"] },
+        "fileFormat": { "type": "string", "maxLength": 20 },
+        "fileSizeLabel": { "type": "string", "maxLength": 80 },
+        "descriptionOm": { "type": "string", "maxLength": 800 },
+        "descriptionEn": { "type": "string", "maxLength": 800 },
+        "downloadUrl": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["titleOm", "titleEn", "category", "fileFormat"]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Grouped frequently asked question and editable answer.",
+      "type": "object",
+      "properties": {
+        "group": { "type": "string", "enum": ["admission", "programs", "fees", "exams", "contact"] },
+        "questionOm": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "questionEn": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "answerOm": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "answerEn": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "orderIndex": { "type": "integer" }
+      },
+      "required": ["group", "questionOm", "questionEn", "answerOm", "answerEn", "orderIndex"]
+    },
+    "AdmissionApplication": {
+      "title": "AdmissionApplication",
+      "description": "Private student admission application containing PII (admin-read only).",
+      "type": "object",
+      "properties": {
+        "applicationNumber": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^MQ-[0-9]{4}-[A-Z0-9]{6}$" },
+        "lookupKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "dateOfBirth": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "parentName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "parentPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "programId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "programTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "educationLevel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quranLevel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "photoFileName": { "type": "string", "maxLength": 200 },
+        "photoFileMeta": { "type": "string", "maxLength": 200 },
+        "documentFileName": { "type": "string", "maxLength": 200 },
+        "documentFileMeta": { "type": "string", "maxLength": 200 },
+        "additionalNotes": { "type": "string", "maxLength": 1000 },
+        "privacyConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "publicNote": { "type": "string", "maxLength": 500 },
+        "submittedDateLabel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "applicationNumber",
+        "lookupKey",
+        "fullName",
+        "gender",
+        "dateOfBirth",
+        "phone",
+        "address",
+        "parentName",
+        "parentPhone",
+        "programId",
+        "programTitle",
+        "educationLevel",
+        "quranLevel",
+        "privacyConsent",
+        "status",
+        "submittedDateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdmissionStatusPublic": {
+      "title": "AdmissionStatusPublic",
+      "description": "PII-free admission status projection keyed by SHA-256(applicationNumber + ':' + normalizedParentPhone).",
+      "type": "object",
+      "properties": {
+        "applicationNumber": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^MQ-[0-9]{4}-[A-Z0-9]{6}$" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "programTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "submittedDateLabel": { "type": "string", "maxLength": 40 },
+        "publicNote": { "type": "string", "maxLength": 500 },
+        "updatedDateLabel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationNumber", "status", "programTitle", "submittedDateLabel", "publicNote", "updatedDateLabel", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Public contact form inquiry (admin-read only).",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "contactInfo": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "reviewed"] },
+        "submittedDateLabel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "contactInfo", "topic", "message", "status", "submittedDateLabel", "createdAt"]
+    },
+    "LearnerProgress": {
+      "title": "LearnerProgress",
+      "description": "Private E-Learning lesson completion and quiz score for an authenticated learner.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "completed": { "type": "boolean" },
+        "quizScore": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "courseId", "completed", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Role grant document for additional verified administrators.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "editor"] }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/SiteSettings" }, "description": "Singleton site settings document (/settings/site)." },
+    "/programs/{programId}": { "schema": { "$ref": "#/entities/Program" }, "description": "Public educational program catalog." },
+    "/teachers/{teacherId}": { "schema": { "$ref": "#/entities/Teacher" }, "description": "Public approved teacher profiles." },
+    "/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Public verified achievements." },
+    "/news/{articleId}": { "schema": { "$ref": "#/entities/NewsArticle" }, "description": "News articles (published visible publicly, drafts admin-only)." },
+    "/gallery/{itemId}": { "schema": { "$ref": "#/entities/GalleryItem" }, "description": "Categorized gallery entries." },
+    "/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Public E-Learning course listings." },
+    "/library/{resourceId}": { "schema": { "$ref": "#/entities/LibraryResource" }, "description": "Digital library entries." },
+    "/faqs/{faqId}": { "schema": { "$ref": "#/entities/FaqItem" }, "description": "Editable FAQ items." },
+    "/admissions/{applicationId}": { "schema": { "$ref": "#/entities/AdmissionApplication" }, "description": "Private student admission applications (PII isolated, admin read/update)." },
+    "/admission_status/{lookupKey}": { "schema": { "$ref": "#/entities/AdmissionStatusPublic" }, "description": "PII-free status projection keyed by SHA-256 hash." },
+    "/contact_messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Private contact inquiries (admin read/update)." },
+    "/users/{userId}/progress/{lessonId}": { "schema": { "$ref": "#/entities/LearnerProgress" }, "description": "Private per-learner progress records." },
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "RBAC admin registry." }
+  }
+}
