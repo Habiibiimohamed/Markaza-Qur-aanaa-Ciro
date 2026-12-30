@@ -23,6 +23,7 @@ import {
 import { t, UI_COPY } from '../data/translations';
 import { EditorialTileArt } from './GeometricArt';
 import { PageBanner } from './Layout';
+import { SocialShareButton } from './SocialShareButton';
 
 export const TeachersPage: React.FC<{
   lang: Language;
@@ -210,6 +211,15 @@ export const AchievementsPage: React.FC<{
                 <p className="text-sm text-[#6B7280] leading-relaxed">
                   {lang === 'om' ? item.summaryOm : item.summaryEn}
                 </p>
+                <div className="pt-2 border-t border-gray-100 flex justify-end">
+                  <SocialShareButton
+                    lang={lang}
+                    variant="compact"
+                    title={lang === 'om' ? item.titleOm : item.titleEn}
+                    text={lang === 'om' ? item.summaryOm : item.summaryEn}
+                    url={`${window.location.origin}${window.location.pathname}#/achievements`}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -315,9 +325,18 @@ export const NewsPage: React.FC<{
                     </p>
                   </div>
                 </div>
-                <div className="px-5 pb-5 pt-3 border-t border-gray-100 text-xs font-semibold text-[#0B2545] inline-flex items-center gap-1.5">
-                  <span>{t(UI_COPY.home.readMore, lang)}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                <div className="px-5 pb-5 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#0B2545] inline-flex items-center gap-1.5">
+                    <span>{t(UI_COPY.home.readMore, lang)}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                  <SocialShareButton
+                    lang={lang}
+                    variant="compact"
+                    title={lang === 'om' ? article.titleOm : article.titleEn}
+                    text={lang === 'om' ? article.summaryOm : article.summaryEn}
+                    url={`${window.location.origin}${window.location.pathname}#/news-detail/${article.id}`}
+                  />
                 </div>
               </article>
             ))}
@@ -366,14 +385,22 @@ export const NewsDetailPage: React.FC<{
             <ArrowLeft className="w-4 h-4" />
             <span>{t(UI_COPY.home.viewAllNews, lang)}</span>
           </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 text-xs font-medium text-[#374151] hover:bg-[#F2F5F9] cursor-pointer"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-[#16803C]" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? t(UI_COPY.common.copied, lang) : t(UI_COPY.common.copyLink, lang)}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SocialShareButton
+              lang={lang}
+              title={lang === 'om' ? article.titleOm : article.titleEn}
+              text={lang === 'om' ? article.summaryOm : article.summaryEn}
+              url={`${window.location.origin}${window.location.pathname}#/news-detail/${article.id}`}
+            />
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 text-xs font-medium text-[#374151] hover:bg-[#F2F5F9] min-h-[38px] cursor-pointer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-[#16803C]" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? t(UI_COPY.common.copied, lang) : t(UI_COPY.common.copyLink, lang)}</span>
+            </button>
+          </div>
         </div>
 
         <article className="bg-white border border-gray-200 rounded-xl p-6 sm:p-10 space-y-5">
@@ -384,6 +411,15 @@ export const NewsDetailPage: React.FC<{
           <p className="text-[15px] text-[#374151] leading-[1.9] whitespace-pre-line max-w-[70ch]">
             {lang === 'om' ? article.contentOm : article.contentEn}
           </p>
+          <div className="pt-5 border-t border-gray-100">
+            <SocialShareButton
+              lang={lang}
+              variant="inline"
+              title={lang === 'om' ? article.titleOm : article.titleEn}
+              text={lang === 'om' ? article.summaryOm : article.summaryEn}
+              url={`${window.location.origin}${window.location.pathname}#/news-detail/${article.id}`}
+            />
+          </div>
         </article>
 
         {related.length > 0 && (

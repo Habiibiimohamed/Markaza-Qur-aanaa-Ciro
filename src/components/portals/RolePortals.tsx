@@ -23,6 +23,9 @@ const StudentProgressChart = lazy(() =>
 const HonorRollSection = lazy(() =>
   import('../HonorRollSection').then((m) => ({ default: m.HonorRollSection }))
 );
+const DailyQuranQuiz = lazy(() =>
+  import('../DailyQuranQuiz').then((m) => ({ default: m.DailyQuranQuiz }))
+);
 
 interface RolePortalsProps {
   initialRole: UserRole;
@@ -231,6 +234,17 @@ export const RolePortals: React.FC<RolePortalsProps> = ({
             }
           >
             <StudentProgressChart lang={lang} studentId={studentId} progress={progress} />
+          </Suspense>
+
+          <Suspense
+            fallback={
+              <div className="h-[260px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Qormaata guyyaa fe’aa jira...' : 'Loading daily quiz...'}</span>
+              </div>
+            }
+          >
+            <DailyQuranQuiz lang={lang} studentKey={studentId} compact />
           </Suspense>
 
           <Suspense

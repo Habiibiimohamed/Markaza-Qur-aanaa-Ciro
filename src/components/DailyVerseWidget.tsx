@@ -21,6 +21,7 @@ import {
 } from '../data/dailyVerses';
 import { formatTriCalendarDate } from '../data/multiTenantData';
 import { Language } from '../types';
+import { SocialShareButton } from './SocialShareButton';
 
 function getTodayVerseIndex(): number {
   const now = new Date();
@@ -250,6 +251,12 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
                       : 'Copy'}
                 </span>
               </button>
+              <SocialShareButton
+                lang={lang}
+                title={`${lang === 'om' ? verse.surahOm : verse.surahEn} (${verse.reference})`}
+                text={`${verse.arabic}\n\n${verse.translationOm}\n${verse.translationEn}`}
+                url={`${window.location.origin}${window.location.pathname}#/`}
+              />
               <button
                 type="button"
                 onClick={handleNextRandom}

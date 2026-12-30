@@ -55,6 +55,12 @@ const MushafReader = lazy(() =>
 const LiveSessionStudio = lazy(() =>
   import('./LiveSessionStudio').then((m) => ({ default: m.LiveSessionStudio }))
 );
+const DailyQuranQuiz = lazy(() =>
+  import('./DailyQuranQuiz').then((m) => ({ default: m.DailyQuranQuiz }))
+);
+const QuranAudioWidget = lazy(() =>
+  import('./QuranAudioWidget').then((m) => ({ default: m.QuranAudioWidget }))
+);
 
 const ToolFallback: React.FC = () => (
   <div className="p-12 rounded-2xl border border-slate-200 bg-[#F2F5F9] text-center text-sm text-slate-600">
@@ -70,7 +76,7 @@ export const ELearningPage: React.FC<{
 }> = ({ lang, courses, user, navigate }) => {
   const [activeCourseId, setActiveCourseId] = useState<string>(courses[0]?.id || 'course-tajweed-101');
   const [activeLessonId, setActiveLessonId] = useState<string>('tj-1');
-  const [studioTab, setStudioTab] = useState<'lessons' | 'live' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
+  const [studioTab, setStudioTab] = useState<'lessons' | 'daily-quiz' | 'live' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
   const [progress, setProgress] = useState<Record<string, LearnerProgress>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState<number | null>(null);
@@ -190,6 +196,7 @@ export const ELearningPage: React.FC<{
           {(
             [
               { id: 'lessons', om: 'Koorsiiwwan', en: 'Courses & Lessons' },
+              { id: 'daily-quiz', om: 'Qormaata Guyyaa', en: 'Daily Quran Quiz' },
               { id: 'live', om: 'Barnoota Kallattii', en: 'Live Sessions' },
               { id: 'audio', om: 'Sagalee Qur’aanaa', en: 'Quran Audio Player' },
               { id: 'exams', om: 'Qormaata & Anti-Phish', en: 'Quiz & Exam Runner' },
@@ -211,6 +218,26 @@ export const ELearningPage: React.FC<{
             </button>
           ))}
         </div>
+
+        {studioTab === 'daily-quiz' && (
+          <Suspense fallback={<ToolFallback />}>
+            <DailyQuranQuiz
+              lang={lang}
+              user={user}
+              onScoreSaved={(percent, lessonId) => {
+                setProgress((prev) => ({
+                  ...prev,
+                  [lessonId]: {
+                    lessonId,
+                    courseId: 'daily-tajweed-quiz',
+                    completed: true,
+                    quizScore: percent,
+                  },
+                }));
+              }}
+            />
+          </Suspense>
+        )}
 
         {studioTab === 'live' && (
           <Suspense fallback={<ToolFallback />}>
@@ -465,6 +492,11 @@ export const LibraryPage: React.FC<{
       />
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 space-y-8">
+        {/* Built-in Famous Quran Reciters Audio Widget */}
+        <Suspense fallback={<ToolFallback />}>
+          <QuranAudioWidget lang={lang} variant="card" defaultMode="surah" />
+        </Suspense>
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {cats.map((c) => (

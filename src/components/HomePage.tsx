@@ -26,6 +26,9 @@ import { DailyVerseWidget } from './DailyVerseWidget';
 import { HonorRollSection } from './HonorRollSection';
 
 const CampusMap = lazy(() => import('./CampusMap'));
+const DailyQuranQuiz = lazy(() =>
+  import('./DailyQuranQuiz').then((m) => ({ default: m.DailyQuranQuiz }))
+);
 
 interface HomePageProps {
   lang: Language;
@@ -97,6 +100,21 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Daily Quran Verse */}
       <DailyVerseWidget lang={lang} />
+
+      {/* Daily Quran & Tajweed Quiz */}
+      <section className="py-12 bg-[#F2F5F9] border-b border-gray-200/70">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <Suspense
+            fallback={
+              <div className="h-[280px] rounded-2xl border border-slate-200 bg-white flex items-center justify-center text-sm text-slate-500">
+                {lang === 'om' ? 'Qormaata guyyaa fe’aa jira...' : 'Loading daily Quran & Tajweed quiz...'}
+              </div>
+            }
+          >
+            <DailyQuranQuiz lang={lang} compact />
+          </Suspense>
+        </div>
+      </section>
 
       {/* 2. Welcome & About Preview */}
       <section className="py-16 lg:py-20 bg-white">

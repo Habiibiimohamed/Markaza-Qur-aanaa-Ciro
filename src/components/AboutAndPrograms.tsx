@@ -15,6 +15,7 @@ import { Language, PageRoute, ProgramItem, SiteSettings, TeacherItem } from '../
 import { t, UI_COPY } from '../data/translations';
 import { EditorialTileArt } from './GeometricArt';
 import { PageBanner } from './Layout';
+import { SocialShareButton } from './SocialShareButton';
 
 export const AboutPage: React.FC<{
   lang: Language;
@@ -323,14 +324,22 @@ export const ProgramDetailPage: React.FC<{
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-8 space-y-8">
-          <button
-            type="button"
-            onClick={() => navigate('programs')}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#0B2545] hover:text-[#A68432] cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t(UI_COPY.programs.backToPrograms, lang)}</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('programs')}
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#0B2545] hover:text-[#A68432] cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{t(UI_COPY.programs.backToPrograms, lang)}</span>
+            </button>
+            <SocialShareButton
+              lang={lang}
+              title={lang === 'om' ? program.titleOm : program.titleEn}
+              text={lang === 'om' ? program.summaryOm : program.summaryEn}
+              url={`${window.location.origin}${window.location.pathname}#/program-detail/${program.slug}`}
+            />
+          </div>
 
           <div className="space-y-4">
             <h2 className="text-2xl font-bold text-[#0B2545]">

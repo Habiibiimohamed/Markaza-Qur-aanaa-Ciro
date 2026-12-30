@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Language } from '../types';
+import { FAMOUS_RECITERS } from '../data/quranReciters';
 
 export interface QuranTrack {
   surahNumber: number;
@@ -24,11 +25,11 @@ export interface QuranTrack {
   revelation: 'Makkah' | 'Madinah';
 }
 
-const RECITERS = [
-  { id: 'ar.alafasy', label: 'Mishary Rashid Alafasy', style: 'Murattal' },
-  { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit Abdus Samad', style: 'Murattal' },
-  { id: 'ar.husary', label: 'Mahmoud Khalil Al-Husary', style: 'Teacher Style' },
-] as const;
+const RECITERS = FAMOUS_RECITERS.map((r) => ({
+  id: r.surahCdnId,
+  label: r.nameEn,
+  style: r.styleEn,
+}));
 
 const PLAYLIST: QuranTrack[] = [
   { surahNumber: 1, nameEn: 'Al-Fatihah', nameOm: 'Suuraa Al-Faatihaa', nameAr: 'الفاتحة', ayahs: 7, revelation: 'Makkah' },

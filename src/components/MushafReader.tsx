@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
@@ -9,12 +9,15 @@ import {
   FileText,
   Loader2,
   Minus,
+  Play,
   Plus,
   Printer,
   Upload,
+  Volume2,
 } from 'lucide-react';
 import { Language } from '../types';
 import { sanitizeExternalUrl } from '../lib/crypto';
+import { QuranAudioWidget } from './QuranAudioWidget';
 
 interface AyahEntry {
   numberInSurah: number;
@@ -129,6 +132,24 @@ export const MushafReader: React.FC<{ lang: Language }> = ({ lang }) => {
   );
   const [activePdfSrc, setActivePdfSrc] = useState('');
   const [localPdfName, setLocalPdfName] = useState('');
+  const [activeAyah, setActiveAyah] = useState(1);
+  const [playSignal, setPlaySignal] = useState(0);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [audioMode, setAudioMode] = useState<'surah' | 'ayah'>('ayah');
+
+  const handlePlayingStateChange = useCallback(
+    (playing: boolean, mode: 'surah' | 'ayah', _surah: number, ayah: number) => {
+      setIsAudioPlaying(playing);
+      setAudioMode(mode);
+      if (mode === 'ayah') setActiveAyah(ayah);
+    },
+    []
+  );
+
+  const handlePlayVerse = (ayahNum: number) => {
+    setActiveAyah(ayahNum);
+    setPlaySignal((s) => s + 1);
+  };
 
   useEffect(() => {
     if (tab !== 'text') return;
@@ -229,6 +250,24 @@ export const MushafReader: React.FC<{ lang: Language }> = ({ lang }) => {
             {lang === 'om' ? 'Kitaaba PDF Bani' : 'Mushaf PDF Viewer'}
           </button>
         </div>
+      </div>
+
+      {/* Built-in Famous Reciters Audio Player (Surah & Verse) */}
+      <div className="p-4 sm:px-6 bg-[#F2F5F9] border-b border-slate-200">
+        <QuranAudioWidget
+          lang={lang}
+          variant="docked"
+          defaultMode="ayah"
+          surahNumber={surahNum}
+          ayahNumber={activeAyah}
+          playSignal={playSignal}
+          onSurahChange={(nextSurah) => {
+            setSurahNum(nextSurah);
+            setActiveAyah(1);
+          }}
+          onAyahChange={(nextAyah) => setActiveAyah(nextAyah)}
+          onPlayingStateChange={handlePlayingStateChange}
+        />
       </div>
 
       {tab === 'text' && (
@@ -373,30 +412,70 @@ export const MushafReader: React.FC<{ lang: Language }> = ({ lang }) => {
                 </p>
               )}
 
-              <div className="space-y-6 divide-y divide-[#C8A44D]/20">
-                {surah.ayahs.map((ayah) => (
-                  <div key={ayah.numberInSurah} className="pt-5 first:pt-0 space-y-2.5">
-                    <p
-                      dir="rtl"
-                      lang="ar"
-                      className="font-mushaf text-right text-[#071A33]"
-                      style={{ fontSize: `${fontSize}px` }}
+              <div className="space-y-4 divide-y divide-[#C8A44D]/20">
+                {surah.ayahs.map((ayah) => {
+                  const isActiveVerse =
+                    isAudioPlaying && audioMode === 'ayah' && activeAyah === ayah.numberInSurah;
+                  return (
+                    <div
+                      key={ayah.numberInSurah}
+                      className={`pt-4 first:pt-2 px-3 py-3 rounded-xl transition-colors space-y-2.5 border ${
+                        isActiveVerse
+                          ? 'bg-[#F8F2E2]/80 border-[#C8A44D]'
+                          : 'bg-transparent border-transparent hover:bg-[#F8F2E2]/40'
+                      }`}
                     >
-                      {ayah.textAr}{' '}
-                      <span className="inline-flex items-center justify-center w-8 h-8 mx-1 rounded-full border border-[#C8A44D] bg-[#F8F2E2] text-sm font-mono tabular-nums text-[#0B2545] align-middle">
-                        {ayah.numberInSurah}
-                      </span>
-                    </p>
-                    {showTranslation && ayah.textEn && (
-                      <p className="text-sm text-slate-600 leading-relaxed max-w-3xl">
-                        <span className="font-mono text-xs text-[#A68432] mr-2 tabular-nums">
-                          {surah.number}:{ayah.numberInSurah}
-                        </span>
-                        {ayah.textEn}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handlePlayVerse(ayah.numberInSurah)}
+                          aria-label={
+                            lang === 'om'
+                              ? `Aayata ${ayah.numberInSurah} taphachiisi`
+                              : `Play verse ${ayah.numberInSurah}`
+                          }
+                          title={
+                            lang === 'om'
+                              ? `Aayata ${ayah.numberInSurah} dhaggeeffadhu`
+                              : `Listen to ${surah.number}:${ayah.numberInSurah}`
+                          }
+                          className={`mt-1.5 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition-colors ${
+                            isActiveVerse
+                              ? 'bg-[#0B2545] text-[#E5C97B]'
+                              : 'bg-white border border-[#C8A44D]/60 text-[#0B2545] hover:bg-[#0B2545] hover:text-[#E5C97B]'
+                          }`}
+                        >
+                          {isActiveVerse ? (
+                            <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                          <span className="font-mono tabular-nums">{ayah.numberInSurah}</span>
+                        </button>
+
+                        <p
+                          dir="rtl"
+                          lang="ar"
+                          className="font-mushaf text-right text-[#071A33] flex-1"
+                          style={{ fontSize: `${fontSize}px` }}
+                        >
+                          {ayah.textAr}{' '}
+                          <span className="inline-flex items-center justify-center w-8 h-8 mx-1 rounded-full border border-[#C8A44D] bg-[#F8F2E2] text-sm font-mono tabular-nums text-[#0B2545] align-middle">
+                            {ayah.numberInSurah}
+                          </span>
+                        </p>
+                      </div>
+                      {showTranslation && ayah.textEn && (
+                        <p className="text-sm text-slate-600 leading-relaxed max-w-3xl pl-12">
+                          <span className="font-mono text-xs text-[#A68432] mr-2 tabular-nums">
+                            {surah.number}:{ayah.numberInSurah}
+                          </span>
+                          {ayah.textEn}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : (

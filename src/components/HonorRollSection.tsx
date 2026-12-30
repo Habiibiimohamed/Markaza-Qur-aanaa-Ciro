@@ -10,6 +10,7 @@ import {
   STORE_KEYS,
 } from '../data/orgStore';
 import { TENANT_BRANCHES } from '../data/multiTenantData';
+import { SocialShareButton } from './SocialShareButton';
 
 interface HonorRollSectionProps {
   lang: Language;
@@ -342,13 +343,23 @@ export const HonorRollSection: React.FC<HonorRollSectionProps> = ({
                   />
                 </div>
                 <div
-                  className={`text-[11px] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 ${
+                  className={`text-[11px] flex flex-wrap items-center justify-between gap-2 pt-1 ${
                     isFull ? 'text-blue-100/80' : 'text-slate-500'
                   }`}
                 >
-                  <span>{entry.branchName}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{entry.teacherName}</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                    <span>{entry.branchName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{entry.teacherName}</span>
+                  </div>
+                  <SocialShareButton
+                    lang={lang}
+                    variant="compact"
+                    tone={isFull ? 'dark' : 'light'}
+                    title={`${entry.studentName} — ${entry.milestoneLabel}`}
+                    text={`${entry.juzCompleted}/30 Juz · ${entry.branchName}${entry.note ? ` — ${entry.note}` : ''}`}
+                    url={`${window.location.origin}${window.location.pathname}#/`}
+                  />
                 </div>
               </div>
             </article>
