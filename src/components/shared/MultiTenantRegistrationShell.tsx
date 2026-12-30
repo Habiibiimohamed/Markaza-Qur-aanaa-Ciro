@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Calendar,
@@ -18,6 +18,12 @@ import {
   TENANT_ORGANIZATIONS,
 } from '../../data/multiTenantData';
 import {
+  loadStore,
+  RegisteredPerson,
+  saveStore,
+  STORE_KEYS,
+} from '../../data/orgStore';
+import {
   StudentIdentitySection,
   StudentRegistrationFormData,
 } from './StudentIdentitySection';
@@ -31,6 +37,9 @@ interface MultiTenantRegistrationShellProps {
   onClose: () => void;
   context: 'admin' | 'public';
   defaultPersonType?: 'student' | 'teacher';
+  inline?: boolean;
+  lockPersonType?: boolean;
+  lang?: 'om' | 'en';
   lockedOrgId?: string;
   existingEmails?: string[];
   existingPhones?: string[];
@@ -49,12 +58,18 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
   onClose,
   context,
   defaultPersonType = 'student',
+  inline = false,
+  lockPersonType = false,
+  lang = 'om',
   lockedOrgId,
   existingEmails = [],
   existingPhones = [],
   onCompleted,
 }) => {
   const [personType, setPersonType] = useState<'student' | 'teacher'>(defaultPersonType);
+  useEffect(() => {
+    setPersonType(defaultPersonType);
+  }, [defaultPersonType]);
   const [orgId, setOrgId] = useState<string>(lockedOrgId || TENANT_ORGANIZATIONS[0].id);
   const orgBranches = useMemo(
     () => TENANT_BRANCHES.filter((b) => b.organizationId === orgId),
@@ -66,7 +81,11 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
   );
   const [authMethod, setAuthMethod] = useState<'auto' | 'user_set'>('auto');
   const [userPassword, setUserPassword] = useState('');
-  const [uiLang, setUiLang] = useState<'om' | 'en' | 'ar'>('om');
+  const [uiLang, setUiLang] = useState<'om' | 'en' | 'ar'>(lang);
+  useEffect(() => {
+    setUiLang(lang);
+  }, [lang]);
+  const isOm = uiLang === 'om';
   const [error, setError] = useState('');
   const [issuedCreds, setIssuedCreds] = useState<{
     name: string;
@@ -175,10 +194,34 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
         return;
       }
       const tempPw = authMethod === 'auto' ? generateSecurePassword() : userPassword;
+      const emailVal =
+        student.email.trim() ||
+        `${student.fullName.toLowerCase().replace(/[^a-z0-9]/g, '.')}@markaza.local`;
+      const regCode = `MQS-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+      const existingReg = loadStore<RegisteredPerson[]>(STORE_KEYS.registered, []);
+      saveStore(STORE_KEYS.registered, [
+        {
+          id: `reg-${Date.now()}`,
+          code: regCode,
+          kind: 'student',
+          fullName: student.fullName.trim(),
+          arabicName: student.arabicName?.trim() || undefined,
+          roleOrProgram: student.programs.join(', ') || 'Hifz & Quran',
+          branchName: activeBranch.name,
+          email: emailVal,
+          phone: `${student.dialCode}${student.phone}`,
+          guardianOrDept: student.guardianName
+            ? `${student.guardianName} (${student.guardianPhone})`
+            : undefined,
+          photoDataUrl: student.avatar_url || undefined,
+          createdAt: new Date().toISOString().slice(0, 10),
+        },
+        ...existingReg,
+      ]);
       setIssuedCreds({
         name: student.fullName.trim(),
-        email: student.email.trim() || `${student.fullName.toLowerCase().replace(/[^a-z0-9]/g, '.')}@markaza.local`,
-        tempPassword: mode === 'create' ? tempPw : 'Inquiry Only — No Password Issued',
+        email: emailVal,
+        tempPassword: mode === 'create' ? tempPw : `Inquiry Ref: ${regCode}`,
         branch: activeBranch.name,
         type: 'Student',
         mode: mode === 'create' ? 'Account Created' : 'Admission Inquiry Submitted',
@@ -189,6 +232,23 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
         return;
       }
       const tempPw = authMethod === 'auto' ? generateSecurePassword() : userPassword || generateSecurePassword();
+      const regCode = `MQT-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+      const existingReg = loadStore<RegisteredPerson[]>(STORE_KEYS.registered, []);
+      saveStore(STORE_KEYS.registered, [
+        {
+          id: `reg-${Date.now()}`,
+          code: regCode,
+          kind: 'teacher',
+          fullName: `${teacher.title} ${teacher.fullName.trim()}`,
+          roleOrProgram: teacher.specializations.join(', ') || 'Quran Instructor',
+          branchName: activeBranch.name,
+          email: teacher.email.trim(),
+          phone: teacher.phone,
+          photoDataUrl: teacher.avatar_url || undefined,
+          createdAt: new Date().toISOString().slice(0, 10),
+        },
+        ...existingReg,
+      ]);
       setIssuedCreds({
         name: `${teacher.title} ${teacher.fullName.trim()}`,
         email: teacher.email.trim(),
@@ -233,8 +293,18 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#071A33]/65 backdrop-blur-xs">
-      <div className="w-full max-w-4xl max-h-[94vh] flex flex-col bg-white rounded-2xl border border-[#C8A44D]/40 shadow-2xl overflow-hidden">
+    <div
+      className={
+        inline
+          ? 'w-full'
+          : 'fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#071A33]/65 backdrop-blur-xs'
+      }
+    >
+      <div
+        className={`w-full flex flex-col bg-white rounded-2xl border border-[#C8A44D]/40 overflow-hidden ${
+          inline ? 'shadow-sm' : 'max-w-4xl max-h-[94vh] shadow-2xl'
+        }`}
+      >
         {/* Header */}
         <div className="px-5 py-4 bg-[#0B2545] text-white flex items-center justify-between gap-4 border-b border-[#C8A44D]/40">
           <div className="flex items-center gap-3 min-w-0">
@@ -245,28 +315,36 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
             />
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold truncate">
-                Shared Multi-Tenant Registration Shell
+                {lockPersonType
+                  ? personType === 'teacher'
+                    ? isOm ? 'Foormii Galmee Barsiisotaa' : 'Teacher Registration Form'
+                    : isOm ? 'Foormii Galmee Barattootaa' : 'Student Registration Form'
+                  : isOm ? 'Galmee Waliigalaa Dameelee' : 'Shared Multi-Tenant Registration Shell'}
               </h2>
               <p className="text-xs text-[#E5C97B] truncate">
-                {context === 'admin' ? 'Staff-Assisted Onboarding' : 'Self-Service & Inquiry Onboarding'}
+                {context === 'admin'
+                  ? isOm ? 'Galmee Bulchiinsaan Deeggaramu' : 'Staff-Assisted Onboarding'
+                  : isOm ? 'Galmee Ofii fi Gaaffii Iyyannoo' : 'Self-Service & Inquiry Onboarding'}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setIssuedCreds(null);
-              onClose();
-            }}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
-            aria-label="Close registration"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!inline && (
+            <button
+              type="button"
+              onClick={() => {
+                setIssuedCreds(null);
+                onClose();
+              }}
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+              aria-label="Close registration"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className={inline ? 'p-5 sm:p-6' : 'flex-1 overflow-y-auto p-5 sm:p-6'}>
           {issuedCreds ? (
             <div className="max-w-lg mx-auto py-8 space-y-5 text-center">
               <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -323,30 +401,38 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
               {/* Context & Scope Header */}
               <div className="p-4 rounded-xl bg-[#F2F5F9] border border-slate-200 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex p-1 bg-white rounded-lg border border-slate-200 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setPersonType('student')}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-md ${
-                        personType === 'student'
-                          ? 'bg-[#0B2545] text-[#E5C97B]'
-                          : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      Student Registration
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPersonType('teacher')}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-md ${
-                        personType === 'teacher'
-                          ? 'bg-[#0B2545] text-[#E5C97B]'
-                          : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      Teacher Registration
-                    </button>
-                  </div>
+                  {!lockPersonType ? (
+                    <div className="inline-flex p-1 bg-white rounded-lg border border-slate-200 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPersonType('student')}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-md ${
+                          personType === 'student'
+                            ? 'bg-[#0B2545] text-[#E5C97B]'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isOm ? 'Galmee Barataa' : 'Student Registration'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPersonType('teacher')}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-md ${
+                          personType === 'teacher'
+                            ? 'bg-[#0B2545] text-[#E5C97B]'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isOm ? 'Galmee Barsiisaa' : 'Teacher Registration'}
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-bold text-[#0B2545]">
+                      {personType === 'teacher'
+                        ? isOm ? 'Foormii Addaa Galmee Barsiisotaa' : 'Dedicated Teacher Registration Form'
+                        : isOm ? 'Foormii Addaa Galmee Barattootaa' : 'Dedicated Student Registration Form'}
+                    </span>
+                  )}
 
                   <div className="inline-flex p-1 bg-white rounded-lg border border-slate-200 gap-1">
                     <button
@@ -358,7 +444,7 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
                           : 'text-slate-600'
                       }`}
                     >
-                      Create Account Now
+                      {isOm ? 'Akkaawuntii Uumi' : 'Create Account Now'}
                     </button>
                     <button
                       type="button"
@@ -369,7 +455,7 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
                           : 'text-slate-600'
                       }`}
                     >
-                      Submit Inquiry
+                      {isOm ? 'Iyyannoo Ergi' : 'Submit Inquiry'}
                     </button>
                   </div>
                 </div>
@@ -523,7 +609,7 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
             >
-              Cancel
+              {isOm ? 'Haqi' : 'Cancel'}
             </button>
             <div className="flex flex-wrap gap-2">
               <button
@@ -532,7 +618,7 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#0B2545] bg-white border border-[#0B2545] rounded-lg hover:bg-slate-50"
               >
                 <Save className="w-4 h-4" />
-                Save as Draft
+                {isOm ? 'Qixxa’ina Olkaa’i' : 'Save as Draft'}
               </button>
               <button
                 type="submit"
@@ -542,12 +628,12 @@ export const MultiTenantRegistrationShell: React.FC<MultiTenantRegistrationShell
                 {mode === 'create' ? (
                   <>
                     <UserPlus className="w-4 h-4 text-[#E5C97B]" />
-                    Register &amp; Send Invite
+                    {isOm ? 'Galmeessi & Ergi' : 'Register & Send Invite'}
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4 text-[#E5C97B]" />
-                    Submit Inquiry
+                    {isOm ? 'Iyyannoo Ergi' : 'Submit Inquiry'}
                   </>
                 )}
               </button>

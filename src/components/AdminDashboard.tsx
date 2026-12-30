@@ -3,6 +3,7 @@ import { signInWithPopup, signOut, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import {
   BookOpen,
+  Briefcase,
   Building2,
   Calendar,
   ChevronLeft,
@@ -11,6 +12,8 @@ import {
   CreditCard,
   Disc3,
   ExternalLink,
+  FileBarChart2,
+  Globe,
   GraduationCap,
   LayoutDashboard,
   LayoutTemplate,
@@ -26,6 +29,7 @@ import {
   UserPlus,
   Users,
   Video,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -96,6 +100,18 @@ const ExamAndQuizSuite = lazy(() =>
 const PortalLinksCard = lazy(() =>
   import('./PortalLinksCard').then((m) => ({ default: m.PortalLinksCard }))
 );
+const AdminFinanceModule = lazy(() =>
+  import('./admin/AdminFinanceModule').then((m) => ({ default: m.AdminFinanceModule }))
+);
+const IdCardGeneratorModule = lazy(() =>
+  import('./admin/IdCardGeneratorModule').then((m) => ({ default: m.IdCardGeneratorModule }))
+);
+const BoardManagementModule = lazy(() =>
+  import('./admin/BoardManagementModule').then((m) => ({ default: m.BoardManagementModule }))
+);
+const AdminReportsModule = lazy(() =>
+  import('./admin/AdminReportsModule').then((m) => ({ default: m.AdminReportsModule }))
+);
 
 const AdminPanelFallback: React.FC = () => (
   <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-slate-600">
@@ -106,6 +122,7 @@ const AdminPanelFallback: React.FC = () => (
 
 interface AdminDashboardProps {
   lang: Language;
+  setLang?: (l: Language) => void;
   user: User | null;
   authReady: boolean;
   initialSection?: string;
@@ -113,20 +130,24 @@ interface AdminDashboardProps {
   navigate: (route: PageRoute, param?: string) => void;
 }
 
-const SIDEBAR_ITEMS: { id: AdminSection; label: string; icon: React.ReactNode }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
-  { id: 'courses', label: 'Courses', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
-  { id: 'live-sessions', label: 'Live Sessions', icon: <Radio className="w-4 h-4 shrink-0" /> },
-  { id: 'teachers', label: 'Teachers', icon: <Users className="w-4 h-4 shrink-0" /> },
-  { id: 'students', label: 'Students', icon: <GraduationCap className="w-4 h-4 shrink-0" /> },
-  { id: 'videos', label: 'Videos', icon: <Video className="w-4 h-4 shrink-0" /> },
-  { id: 'books', label: 'Books', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
-  { id: 'recordings', label: 'Recordings', icon: <Disc3 className="w-4 h-4 shrink-0" /> },
-  { id: 'homepage', label: 'Homepage CMS', icon: <LayoutTemplate className="w-4 h-4 shrink-0" /> },
-  { id: 'announcements', label: 'Announcements', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
-  { id: 'messages', label: 'Messages', icon: <Mail className="w-4 h-4 shrink-0" /> },
-  { id: 'admissions', label: 'Admissions', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
-  { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 shrink-0" /> },
+const SIDEBAR_ITEMS: { id: AdminSection; label: string; labelOm: string; icon: React.ReactNode }[] = [
+  { id: 'dashboard', label: 'Dashboard', labelOm: 'Daashboordii', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
+  { id: 'courses', label: 'Courses', labelOm: 'Koorsiiwwan', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+  { id: 'live-sessions', label: 'Live Sessions', labelOm: 'Barnoota Live', icon: <Radio className="w-4 h-4 shrink-0" /> },
+  { id: 'teachers', label: 'Teachers', labelOm: 'Barsiisota', icon: <Users className="w-4 h-4 shrink-0" /> },
+  { id: 'students', label: 'Students', labelOm: 'Barattoota', icon: <GraduationCap className="w-4 h-4 shrink-0" /> },
+  { id: 'finance', label: 'Finance & Fees', labelOm: 'Faayinaansii & Kaffaltii', icon: <Wallet className="w-4 h-4 shrink-0" /> },
+  { id: 'id-cards', label: 'ID Cards', labelOm: 'Kaardii ID', icon: <CreditCard className="w-4 h-4 shrink-0" /> },
+  { id: 'board', label: 'Board & Mgmt', labelOm: 'Boordii & Bulchiinsa', icon: <Briefcase className="w-4 h-4 shrink-0" /> },
+  { id: 'reports', label: 'Reports', labelOm: 'Gabaasawwan', icon: <FileBarChart2 className="w-4 h-4 shrink-0" /> },
+  { id: 'videos', label: 'Videos', labelOm: 'Viidiyoowwan', icon: <Video className="w-4 h-4 shrink-0" /> },
+  { id: 'books', label: 'Books', labelOm: 'Kitaabota', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+  { id: 'recordings', label: 'Recordings', labelOm: 'Waraabbii Sagalee', icon: <Disc3 className="w-4 h-4 shrink-0" /> },
+  { id: 'homepage', label: 'Homepage CMS', labelOm: 'Fuula Duraa CMS', icon: <LayoutTemplate className="w-4 h-4 shrink-0" /> },
+  { id: 'announcements', label: 'Announcements', labelOm: 'Beeksisoota', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
+  { id: 'messages', label: 'Messages', labelOm: 'Ergaawwan', icon: <Mail className="w-4 h-4 shrink-0" /> },
+  { id: 'admissions', label: 'Admissions', labelOm: 'Galmeewwan', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
+  { id: 'settings', label: 'Settings', labelOm: 'Qindaa’ina', icon: <Settings className="w-4 h-4 shrink-0" /> },
 ];
 
 const VALID_SECTIONS = new Set<AdminSection>(SIDEBAR_ITEMS.map((i) => i.id));
@@ -139,12 +160,15 @@ function resolveSection(raw?: string): AdminSection {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  lang,
+  setLang,
   user,
   authReady,
   initialSection,
   onContentUpdated,
   navigate,
 }) => {
+  const isOm = lang === 'om';
   const [section, setSection] = useState<AdminSection>(() => resolveSection(initialSection));
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -329,17 +353,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="w-12 h-12 rounded-xl bg-[#C8A44D]/15 border border-[#C8A44D] text-[#E5C97B] flex items-center justify-center mx-auto mb-3">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <h1 className="text-xl font-bold">Markaza Admin Console</h1>
-            <p className="text-xs text-slate-300 mt-1">Protected Staff &amp; CMS Portal</p>
+            <h1 className="text-xl font-bold">
+              {isOm ? 'Koonsolii Bulchiinsa Markazaa' : 'Markaza Admin Console'}
+            </h1>
+            <p className="text-xs text-slate-300 mt-1">
+              {isOm ? 'Portaala Hojjettootaa & CMS Eegamaa' : 'Protected Staff & CMS Portal'}
+            </p>
           </div>
           <div className="p-6 space-y-4">
             {user && !isAdmin ? (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800">
-                Signed in as <strong>{user.email}</strong>, which does not have administrator privileges.
+                {isOm
+                  ? `Akkaawuntii ${user.email} aangoo bulchiinsaa hin qabu.`
+                  : <>Signed in as <strong>{user.email}</strong>, which does not have administrator privileges.</>}
               </div>
             ) : (
               <p className="text-sm text-slate-600 text-center">
-                Sign in with your verified administrator account to access courses, admissions, media, and CMS settings.
+                {isOm
+                  ? 'Koorsiiwwan, galmee, faayinaansii fi CMS seenuuf akkaawuntii bulchiinsaa mirkanaa’een seenaa.'
+                  : 'Sign in with your verified administrator account to access courses, admissions, media, and CMS settings.'}
               </p>
             )}
             {authError && (
@@ -353,7 +385,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={handleSignIn}
                 className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B2545] rounded-lg hover:bg-[#071A33] transition-colors"
               >
-                Sign in with Google
+                {isOm ? 'Google’iin Seeni' : 'Sign in with Google'}
               </button>
             ) : (
               <button
@@ -361,7 +393,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={handleLogout}
                 className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700"
               >
-                Sign Out
+                {isOm ? 'Ba’i' : 'Sign Out'}
               </button>
             )}
             <button
@@ -369,7 +401,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onClick={() => navigate('home')}
               className="w-full py-2 px-4 text-xs font-medium text-slate-600 hover:text-[#0B2545]"
             >
-              ← Return to Public Portal
+              ← {isOm ? 'Gara Fuula Duraatti Deebi’i' : 'Return to Public Portal'}
             </button>
           </div>
         </div>
@@ -434,7 +466,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 {item.icon}
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && <span className="truncate">{isOm ? item.labelOm : item.label}</span>}
               </span>
               {!collapsed && badgeCount > 0 && (
                 <span
@@ -458,16 +490,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/10 rounded-lg"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          {!collapsed && <span>Collapse Menu</span>}
+          {!collapsed && <span>{isOm ? 'Baafata Gabaabsi' : 'Collapse Menu'}</span>}
         </button>
         <button
           type="button"
           onClick={handleLogout}
-          title={collapsed ? 'Logout' : undefined}
+          title={collapsed ? (isOm ? 'Ba’i' : 'Logout') : undefined}
           className="w-full flex items-center justify-center lg:justify-start gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-200 hover:bg-rose-600 hover:text-white transition-colors"
         >
           <LogOut className="w-4 h-4 shrink-0" />
-          {!collapsed && <span>Logout</span>}
+          {!collapsed && <span>{isOm ? 'Ba’i' : 'Logout'}</span>}
         </button>
       </div>
     </div>
@@ -517,20 +549,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
             <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold text-[#0B2545] truncate">
-                {currentItem.label}
+                {isOm ? currentItem.labelOm : currentItem.label}
               </h1>
             </div>
             {loadingData && <Loader2 className="w-4 h-4 animate-spin text-[#C8A44D] shrink-0" />}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {setLang && (
+              <button
+                type="button"
+                onClick={() => setLang(isOm ? 'en' : 'om')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#0B2545] bg-white border border-slate-300 rounded-lg hover:border-[#0B2545] whitespace-nowrap cursor-pointer"
+                title={isOm ? 'Switch to English' : 'Gara Afaan Oromootti Jijjiiri'}
+              >
+                <Globe className="w-3.5 h-3.5 text-[#C8A44D]" />
+                <span>{isOm ? 'OM · EN' : 'EN · OM'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowRegistrationModal(true)}
               className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#071A33] bg-[#C8A44D] rounded-lg hover:bg-[#E5C97B]"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Register
+              {isOm ? 'Galmeessi' : 'Register'}
             </button>
             <button
               type="button"
@@ -665,6 +708,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onRefresh={refreshAll}
               onNotify={notify}
             />
+          )}
+
+          {section === 'finance' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <AdminFinanceModule lang={lang} onNotify={notify} />
+            </Suspense>
+          )}
+
+          {section === 'id-cards' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <IdCardGeneratorModule
+                lang={lang}
+                brandName={settings.brandName}
+                address={settings.address}
+                centerPhone={settings.phone}
+                students={userProfiles.filter((u) => u.role === 'student')}
+                admissions={admissions}
+                teachers={teachers}
+                onNotify={notify}
+              />
+            </Suspense>
+          )}
+
+          {section === 'board' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <BoardManagementModule lang={lang} mode="admin" onNotify={notify} />
+            </Suspense>
+          )}
+
+          {section === 'reports' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <AdminReportsModule
+                lang={lang}
+                brandName={settings.brandName}
+                students={userProfiles.filter((u) => u.role === 'student')}
+                admissions={admissions}
+                teachers={teachers}
+                courses={ext.courses}
+                liveSessions={ext.liveSessions}
+                onNotify={notify}
+              />
+            </Suspense>
           )}
 
           {section === 'videos' && (
@@ -839,27 +924,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Online Exams, Bulk Question Import & Anti-Phish Shield */}
       <ModalDialog
         open={showExamsModal}
-        title="Online Exam Suite & Anti-Phish Shield"
-        subtitle="Manage the question bank, bulk import CSV/JSON questions, configure Anti-Phish Shield, and run timed assessments."
+        title={isOm ? 'Qormaata Online & Anti-Phish' : 'Online Exam Suite & Anti-Phish Shield'}
+        subtitle={
+          isOm
+            ? 'Gaaffilee CSV/JSON fe’i, kuusaa gaaffii bulchi, fi qormaata yeroo murtaa’aa gaggeessi.'
+            : 'Manage the question bank, bulk import CSV/JSON questions, configure Anti-Phish Shield, and run timed assessments.'
+        }
         maxWidth="max-w-6xl"
         onClose={() => setShowExamsModal(false)}
       >
         <Suspense fallback={<AdminPanelFallback />}>
-          <ExamAndQuizSuite lang="en" />
+          <ExamAndQuizSuite lang={lang} />
         </Suspense>
       </ModalDialog>
 
       {/* Dedicated Portal & Registration Links */}
       <ModalDialog
         open={showLinksModal}
-        title="Dedicated Portal & Registration Links"
-        subtitle="Share separate direct URLs for Student Registration, Teacher Registration, Public Portal, and Admin Console."
+        title={isOm ? 'Liinkiiwwan Portaalaa & Galmee Addaa' : 'Dedicated Portal & Registration Links'}
+        subtitle={
+          isOm
+            ? 'Liinkiiwwan qofaa Barataa, Barsiisaa, Boordii, Barnoota Live fi Admin qoodi.'
+            : 'Share separate direct URLs for Student Registration, Teacher Registration, Public Portal, and Admin Console.'
+        }
         maxWidth="max-w-3xl"
         onClose={() => setShowLinksModal(false)}
       >
         <Suspense fallback={<AdminPanelFallback />}>
           <PortalLinksCard
-            lang="en"
+            lang={lang}
             navigate={(route, param) => {
               setShowLinksModal(false);
               navigate(route, param);
@@ -873,6 +966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <Suspense fallback={null}>
           <MultiTenantRegistrationShell
             open={showRegistrationModal}
+            lang={lang}
             onClose={() => setShowRegistrationModal(false)}
             context="admin"
             existingEmails={userProfiles.map((u) => u.email)}

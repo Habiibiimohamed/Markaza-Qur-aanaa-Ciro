@@ -52,6 +52,9 @@ const VoiceRecorder = lazy(() =>
 const MushafReader = lazy(() =>
   import('./MushafReader').then((m) => ({ default: m.MushafReader }))
 );
+const LiveSessionStudio = lazy(() =>
+  import('./LiveSessionStudio').then((m) => ({ default: m.LiveSessionStudio }))
+);
 
 const ToolFallback: React.FC = () => (
   <div className="p-12 rounded-2xl border border-slate-200 bg-[#F2F5F9] text-center text-sm text-slate-600">
@@ -67,7 +70,7 @@ export const ELearningPage: React.FC<{
 }> = ({ lang, courses, user, navigate }) => {
   const [activeCourseId, setActiveCourseId] = useState<string>(courses[0]?.id || 'course-tajweed-101');
   const [activeLessonId, setActiveLessonId] = useState<string>('tj-1');
-  const [studioTab, setStudioTab] = useState<'lessons' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
+  const [studioTab, setStudioTab] = useState<'lessons' | 'live' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
   const [progress, setProgress] = useState<Record<string, LearnerProgress>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState<number | null>(null);
@@ -187,6 +190,7 @@ export const ELearningPage: React.FC<{
           {(
             [
               { id: 'lessons', om: 'Koorsiiwwan', en: 'Courses & Lessons' },
+              { id: 'live', om: 'Barnoota Kallattii', en: 'Live Sessions' },
               { id: 'audio', om: 'Sagalee Qur’aanaa', en: 'Quran Audio Player' },
               { id: 'exams', om: 'Qormaata & Anti-Phish', en: 'Quiz & Exam Runner' },
               { id: 'recorder', om: 'Waraabbii Sagalee', en: 'Voice Recorder' },
@@ -207,6 +211,12 @@ export const ELearningPage: React.FC<{
             </button>
           ))}
         </div>
+
+        {studioTab === 'live' && (
+          <Suspense fallback={<ToolFallback />}>
+            <LiveSessionStudio lang={lang} studentName={user?.displayName || 'Student'} />
+          </Suspense>
+        )}
 
         {studioTab === 'audio' && (
           <Suspense fallback={<ToolFallback />}>

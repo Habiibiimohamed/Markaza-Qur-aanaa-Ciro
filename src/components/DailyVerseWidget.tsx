@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   BookOpen,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Headphones,
   Loader2,
@@ -10,17 +13,21 @@ import {
   RefreshCw,
   Repeat,
   Volume2,
-  AlertCircle,
 } from 'lucide-react';
 import {
   DAILY_QURAN_VERSES,
   getHafsAudioUrl,
   HAFS_RECITERS,
 } from '../data/dailyVerses';
+import { formatTriCalendarDate } from '../data/multiTenantData';
 import { Language } from '../types';
 
-function pickInitialVerseIndex(): number {
-  return Math.floor(Math.random() * DAILY_QURAN_VERSES.length);
+function getTodayVerseIndex(): number {
+  const now = new Date();
+  const startOfYear = Date.UTC(now.getFullYear(), 0, 0);
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayOfYear = Math.floor((todayUtc - startOfYear) / 86_400_000);
+  return dayOfYear % DAILY_QURAN_VERSES.length;
 }
 
 function formatTime(seconds: number): string {
@@ -30,11 +37,14 @@ function formatTime(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
-const SPEED_OPTIONS = [0.75, 1, 1.25] as const;
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
 
 export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
-  const [index, setIndex] = useState<number>(() => pickInitialVerseIndex());
+  const todayIndex = getTodayVerseIndex();
+  const [index, setIndex] = useState<number>(todayIndex);
   const [copied, setCopied] = useState(false);
+  const todayDates = formatTriCalendarDate(new Date().toISOString().slice(0, 10));
+  const isToday = index === todayIndex;
 
   // Audio player state (Qira'at Hafs 'an 'Asim)
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -117,6 +127,16 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
     setPlaybackRate(next);
   };
 
+  const handlePrev = () => {
+    setIndex((i) => (i - 1 + DAILY_QURAN_VERSES.length) % DAILY_QURAN_VERSES.length);
+    setCopied(false);
+  };
+
+  const handleNext = () => {
+    setIndex((i) => (i + 1) % DAILY_QURAN_VERSES.length);
+    setCopied(false);
+  };
+
   const handleNextRandom = () => {
     if (DAILY_QURAN_VERSES.length <= 1) return;
     let next = index;
@@ -124,6 +144,11 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
       next = Math.floor(Math.random() * DAILY_QURAN_VERSES.length);
     }
     setIndex(next);
+    setCopied(false);
+  };
+
+  const handleToday = () => {
+    setIndex(todayIndex);
     setCopied(false);
   };
 
@@ -145,19 +170,66 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="rounded-2xl border border-[#C8A44D]/40 bg-gradient-to-b from-[#F8F2E2]/50 via-white to-[#F2F5F9]/60 p-6 sm:p-10 shadow-sm">
           {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#C8A44D]/25">
-            <div className="flex items-center gap-2.5 text-sm font-semibold text-[#0B2545]">
-              <BookOpen className="w-4 h-4 text-[#A68432]" />
-              <span>
-                {lang === 'om' ? "Aayaa Qur'aanaa Guyyaa" : 'Daily Quran Verse'}
-              </span>
-              <span aria-hidden="true" className="text-[#C8A44D]">·</span>
-              <span className="font-medium text-[#6B7280] tabular-nums">
-                {lang === 'om' ? verse.surahOm : verse.surahEn} ({verse.reference})
-              </span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#C8A44D]/25">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] tabular-nums">
+                <BookOpen className="w-4 h-4 text-[#A68432]" />
+                <span className="font-semibold text-[#A68432]">
+                  {isToday
+                    ? lang === 'om'
+                      ? "Aayaa Guyyaa Har'aa"
+                      : 'Ayah of the Day'
+                    : lang === 'om'
+                      ? 'Aayaa Filatame'
+                      : 'Featured Ayah'}
+                </span>
+                <span aria-hidden="true" className="text-[#C8A44D]">·</span>
+                <span>{todayDates.hijri}</span>
+                <span aria-hidden="true" className="text-[#C8A44D]">·</span>
+                <span>
+                  {lang === 'om' ? verse.surahOm : verse.surahEn} ({verse.reference})
+                </span>
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0B2545]">
+                {lang === 'om'
+                  ? "Aayaa Qur'aanaa Guyyaa Har'aa"
+                  : 'Daily Quran Ayah of the Day'}
+              </h2>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  aria-label={lang === 'om' ? 'Aayaa duraanii' : 'Previous ayah'}
+                  className="p-2 text-[#374151] hover:bg-[#F2F5F9] hover:text-[#0B2545] transition-colors min-h-[38px] min-w-[36px] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2.5 text-xs font-mono tabular-nums text-[#6B7280] border-x border-gray-200 select-none">
+                  {index + 1}/{DAILY_QURAN_VERSES.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label={lang === 'om' ? 'Aayaa itti aanu' : 'Next ayah'}
+                  className="p-2 text-[#374151] hover:bg-[#F2F5F9] hover:text-[#0B2545] transition-colors min-h-[38px] min-w-[36px] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {!isToday && (
+                <button
+                  type="button"
+                  onClick={handleToday}
+                  className="px-3 py-2 rounded-lg border border-[#C8A44D]/60 bg-[#F8F2E2] text-xs font-semibold text-[#0B2545] hover:bg-[#f0e5c8] transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
+                >
+                  {lang === 'om' ? "Kan Har'aa" : "Today's Ayah"}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handleCopy}
@@ -184,7 +256,7 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B2545] text-white text-xs font-semibold hover:bg-[#071A33] transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>{lang === 'om' ? 'Aayaa Biroo' : 'Another Verse'}</span>
+                <span>{lang === 'om' ? 'Aayaa Biroo' : 'Another Ayah'}</span>
               </button>
             </div>
           </div>
@@ -194,22 +266,24 @@ export const DailyVerseWidget: React.FC<{ lang: Language }> = ({ lang }) => {
             <p
               dir="rtl"
               lang="ar"
-              className="font-arabic text-2xl sm:text-3xl lg:text-4xl text-[#0B2545] leading-[1.9] text-center"
+              className="font-mushaf text-2xl sm:text-3xl lg:text-4xl text-[#0B2545] leading-[2.25] text-center"
             >
               {verse.arabic}
             </p>
 
-            <div className="h-px w-20 mx-auto bg-[#C8A44D]/65" />
+            <div className="h-px w-24 mx-auto bg-[#C8A44D]/65" />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-[#A68432]">Afaan Oromoo</p>
-                <p className="text-[15px] text-[#1F2937] leading-relaxed">
+              <div className="space-y-1.5 rounded-xl bg-[#F8F2E2]/55 border border-[#C8A44D]/25 p-4">
+                <p className="text-xs font-semibold text-[#A68432]">
+                  {lang === 'om' ? 'Hiika Afaan Oromoo' : 'Afaan Oromoo Translation'}
+                </p>
+                <p className="text-[16px] font-medium text-[#0B2545] leading-relaxed">
                   “{verse.translationOm}”
                 </p>
               </div>
-              <div className="space-y-1.5 md:border-l md:border-[#C8A44D]/25 md:pl-6">
-                <p className="text-xs font-medium text-[#6B7280]">English</p>
+              <div className="space-y-1.5 rounded-xl bg-[#F2F5F9]/75 border border-slate-200/80 p-4">
+                <p className="text-xs font-semibold text-[#6B7280]">English Translation</p>
                 <p className="text-[15px] text-[#374151] leading-relaxed">
                   “{verse.translationEn}”
                 </p>

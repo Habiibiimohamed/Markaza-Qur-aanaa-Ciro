@@ -14,6 +14,7 @@ import { Language, PageRoute, SiteSettings, UserRole } from '../types';
 import { t, UI_COPY } from '../data/translations';
 import { sanitizeExternalUrl } from '../lib/crypto';
 import { BrandMark } from './GeometricArt';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   lang: Language;
@@ -167,14 +168,16 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Language selector + Primary Admission CTA */}
         <div className="flex items-center gap-2.5 shrink-0">
+          <PWAInstallButton lang={lang} variant="header" />
           <button
             type="button"
             onClick={() => setLang(lang === 'om' ? 'en' : 'om')}
             aria-label="Switch language between Afaan Oromoo and English"
             className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-gray-200 text-xs font-semibold text-[#1F2937] hover:border-[#0B2545] hover:text-[#0B2545] transition-colors whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer"
+            title={lang === 'om' ? 'Switch to English' : 'Gara Afaan Oromootti Jijjiiri'}
           >
             <Globe className="w-3.5 h-3.5 text-[#0B2545]" />
-            <span>{lang === 'om' ? 'EN' : 'OM'}</span>
+            <span>{lang === 'om' ? 'OM · EN' : 'EN · OM'}</span>
           </button>
 
           <button
@@ -246,6 +249,10 @@ export const Header: React.FC<HeaderProps> = ({
                   English
                 </button>
               </div>
+            </div>
+
+            <div className="pb-2 mb-2 border-b border-gray-100">
+              <PWAInstallButton lang={lang} variant="banner" />
             </div>
 
             {allMobileLinks.map((link) => (
@@ -336,9 +343,10 @@ export const PageBanner: React.FC<{
 
 export const Footer: React.FC<{
   lang: Language;
+  setLang?: (l: Language) => void;
   settings: SiteSettings;
   navigate: (r: PageRoute, param?: string) => void;
-}> = ({ lang, settings, navigate }) => (
+}> = ({ lang, setLang, settings, navigate }) => (
   <footer className="bg-[#071A33] text-blue-50/90 border-t border-[#C8A44D]/25">
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
       <div className="space-y-4">
@@ -468,6 +476,24 @@ export const Footer: React.FC<{
           {lang === 'om' ? 'Mirgi hundi seeraan eegamaa dha.' : 'All rights reserved.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+          {setLang && (
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'om' ? 'en' : 'om')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#C8A44D]/50 text-[#E5C97B] hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Globe className="w-3 h-3" />
+              <span>{lang === 'om' ? 'Afaan Oromoo (OM)' : 'English (EN)'}</span>
+            </button>
+          )}
+          <PWAInstallButton lang={lang} variant="footer" />
+          <button
+            type="button"
+            onClick={() => navigate('live-sessions')}
+            className="hover:text-[#E5C97B] transition-colors cursor-pointer"
+          >
+            {lang === 'om' ? 'Barnoota Live' : 'Live Sessions'}
+          </button>
           <button
             type="button"
             onClick={() => navigate('register-student')}
@@ -481,6 +507,13 @@ export const Footer: React.FC<{
             className="hover:text-[#E5C97B] transition-colors cursor-pointer"
           >
             {lang === 'om' ? 'Galmee Barsiisaa' : 'Teacher Registration'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('register-board')}
+            className="hover:text-[#E5C97B] transition-colors cursor-pointer"
+          >
+            {lang === 'om' ? 'Galmee Boordii' : 'Board Registration'}
           </button>
           <button
             type="button"

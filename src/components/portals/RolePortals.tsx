@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   Award,
   Bell,
@@ -8,13 +8,21 @@ import {
   ClipboardCheck,
   CreditCard,
   GraduationCap,
+  Loader2,
   Radio,
   Users,
   Video,
 } from 'lucide-react';
-import { CourseItem, PageRoute, UserRole } from '../../types';
+import { CourseItem, Language, LearnerProgress, PageRoute, UserRole } from '../../types';
 import { TENANT_BRANCHES, formatTriCalendarDate } from '../../data/multiTenantData';
 import { StatusBadge } from '../admin/AdminShared';
+
+const StudentProgressChart = lazy(() =>
+  import('./StudentProgressChart').then((m) => ({ default: m.StudentProgressChart }))
+);
+const HonorRollSection = lazy(() =>
+  import('../HonorRollSection').then((m) => ({ default: m.HonorRollSection }))
+);
 
 interface RolePortalsProps {
   initialRole: UserRole;
@@ -22,6 +30,9 @@ interface RolePortalsProps {
   courses: CourseItem[];
   navigate: (route: PageRoute) => void;
   onOpenCalendar?: () => void;
+  lang?: Language;
+  studentId?: string;
+  progress?: Record<string, LearnerProgress>;
 }
 
 export const RolePortals: React.FC<RolePortalsProps> = ({
@@ -30,6 +41,9 @@ export const RolePortals: React.FC<RolePortalsProps> = ({
   courses,
   navigate,
   onOpenCalendar,
+  lang = 'en',
+  studentId,
+  progress,
 }) => {
   const [activePortal, setActivePortal] = useState<'teacher' | 'student' | 'parent'>(
     initialRole === 'teacher' ? 'teacher' : initialRole === 'parent' ? 'parent' : 'student'
@@ -208,18 +222,49 @@ export const RolePortals: React.FC<RolePortalsProps> = ({
               </p>
             </div>
           </div>
+          <Suspense
+            fallback={
+              <div className="h-[280px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Chaartii fe’aa jira...' : 'Loading progress chart...'}</span>
+              </div>
+            }
+          >
+            <StudentProgressChart lang={lang} studentId={studentId} progress={progress} />
+          </Suspense>
+
+          <Suspense
+            fallback={
+              <div className="h-[220px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Galmee kabajaa fe’aa jira...' : 'Loading Honor Roll...'}</span>
+              </div>
+            }
+          >
+            <div className="border-t border-slate-200 pt-6">
+              <HonorRollSection lang={lang} compact />
+            </div>
+          </Suspense>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={() => navigate('live-sessions')}
+              className="px-4 py-2 text-xs font-bold bg-rose-600 text-white rounded-lg cursor-pointer hover:bg-rose-700"
+            >
+              Join Live Sessions
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('elearning')}
-              className="px-4 py-2 text-xs font-bold bg-[#0B2545] text-white rounded-lg"
+              className="px-4 py-2 text-xs font-bold bg-[#0B2545] text-white rounded-lg cursor-pointer"
             >
               Open Recorded Lectures
             </button>
             <button
               type="button"
               onClick={() => navigate('library')}
-              className="px-4 py-2 text-xs font-bold bg-[#C8A44D]/20 text-[#0B2545] border border-[#C8A44D]/40 rounded-lg"
+              className="px-4 py-2 text-xs font-bold bg-[#C8A44D]/20 text-[#0B2545] border border-[#C8A44D]/40 rounded-lg cursor-pointer"
             >
               Open Digital Library Reader
             </button>

@@ -21,6 +21,7 @@ import {
 } from './lib/portalService';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer, Header } from './components/Layout';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { HomePage } from './components/HomePage';
 import { AboutPage, ProgramDetailPage, ProgramsPage } from './components/AboutAndPrograms';
 import { AdmissionPage } from './components/AdmissionPage';
@@ -55,11 +56,23 @@ const MultiTenantRegistrationShell = lazy(() =>
     default: m.MultiTenantRegistrationShell,
   }))
 );
+const LiveSessionStudio = lazy(() =>
+  import('./components/LiveSessionStudio').then((m) => ({
+    default: m.LiveSessionStudio,
+  }))
+);
+const BoardManagementModule = lazy(() =>
+  import('./components/admin/BoardManagementModule').then((m) => ({
+    default: m.BoardManagementModule,
+  }))
+);
 
-const RouteLoadingFallback: React.FC = () => (
+const RouteLoadingFallback: React.FC<{ lang?: Language }> = ({ lang = 'om' }) => (
   <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 bg-[#F2F5F9]">
     <Loader2 className="w-8 h-8 animate-spin text-[#0B2545]" />
-    <p className="text-sm font-medium text-slate-600">Loading module...</p>
+    <p className="text-sm font-medium text-slate-600">
+      {lang === 'om' ? 'Kutaan banamaa jira...' : 'Loading module...'}
+    </p>
   </div>
 );
 
@@ -72,6 +85,9 @@ function parseHash(): { route: PageRoute; param?: string } {
   }
   if (head === 'register' && rest[0] === 'teacher') {
     return { route: 'register-teacher' };
+  }
+  if (head === 'register' && rest[0] === 'board') {
+    return { route: 'register-board' };
   }
   const param = rest.join('/') || undefined;
   const known: PageRoute[] = [
@@ -87,6 +103,7 @@ function parseHash(): { route: PageRoute; param?: string } {
     'news-detail',
     'gallery',
     'elearning',
+    'live-sessions',
     'library',
     'mushaf',
     'faq',
@@ -95,6 +112,7 @@ function parseHash(): { route: PageRoute; param?: string } {
     'auth',
     'register-student',
     'register-teacher',
+    'register-board',
     'admin',
   ];
   if (known.includes(head as PageRoute)) {
@@ -104,7 +122,22 @@ function parseHash(): { route: PageRoute; param?: string } {
 }
 
 export default function App() {
-  const [lang, setLang] = useState<Language>('om');
+  const [lang, setLangState] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem('markaza_lang');
+      return saved === 'en' ? 'en' : 'om';
+    } catch {
+      return 'om';
+    }
+  });
+  const setLang = useCallback((next: Language) => {
+    setLangState(next);
+    try {
+      localStorage.setItem('markaza_lang', next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [navState, setNavState] = useState<{ route: PageRoute; param?: string }>(() =>
     parseHash()
   );
@@ -165,9 +198,13 @@ export default function App() {
         ? '#/register/student'
         : route === 'register-teacher'
           ? '#/register/teacher'
-          : param
-            ? `#/${route}/${param}`
-            : `#/${route === 'home' ? '' : route}`;
+          : route === 'register-board'
+            ? '#/register/board'
+            : route === 'live-sessions'
+              ? '#/live-sessions'
+              : param
+                ? `#/${route}/${param}`
+                : `#/${route === 'home' ? '' : route}`;
     if (window.location.hash !== nextHash) {
       window.location.hash = nextHash;
     }
@@ -320,59 +357,148 @@ export default function App() {
             </Suspense>
           </div>
         );
+      case 'live-sessions':
+        return (
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#A68432]">
+                  {lang === 'om' ? 'Halaqaawwan Kallattii' : 'Interactive Online Classroom'}
+                </p>
+                <h1 className="font-display text-3xl font-bold text-[#0B2545]">
+                  {lang === 'om' ? 'Barnoota Kallattii (Live)' : 'Live Study Sessions'}
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="text-xs font-semibold text-[#0B2545] hover:text-[#A68432] whitespace-nowrap cursor-pointer"
+              >
+                ← {lang === 'om' ? 'Gara Fuula Duraatti' : 'Back to Home'}
+              </button>
+            </div>
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <LiveSessionStudio
+                lang={lang}
+                studentName={userProfile?.displayName || user?.displayName || 'Student'}
+              />
+            </Suspense>
+          </div>
+        );
       case 'register-student':
         return (
           <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-6">
             <div className="text-center space-y-2">
-              <p className="text-xs font-semibold text-[#A68432]">Dedicated Student Registration</p>
+              <p className="text-xs font-semibold text-[#A68432]">
+                {lang === 'om' ? 'Liinkii Addaa Galmee Barattootaa' : 'Dedicated Student Registration'}
+              </p>
               <h1 className="font-display text-3xl font-bold text-[#0B2545]">
                 {lang === 'om' ? 'Galmee Barattootaa' : 'Student Registration Portal'}
               </h1>
               <p className="text-sm text-slate-600">
                 {lang === 'om'
-                  ? 'Liinkii qofaa barattoota haaraa galmeessuuf qophaa’e.'
+                  ? 'Liinkii qofaa barattoota haaraa sagantaalee 12 fi dameelee 6 keessatti galmeessuuf qophaa’e.'
                   : 'Standalone link for enrolling new students into our 12 programs and 6 branches.'}
               </p>
             </div>
-            <Suspense fallback={<RouteLoadingFallback />}>
+            <Suspense fallback={<RouteLoadingFallback lang={lang} />}>
               <MultiTenantRegistrationShell
                 open={true}
+                inline={true}
+                lockPersonType={true}
+                lang={lang}
                 onClose={() => navigate('home')}
                 context="public"
                 defaultPersonType="student"
               />
             </Suspense>
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="text-xs font-semibold text-[#0B2545] hover:text-[#A68432] cursor-pointer"
+              >
+                ← {lang === 'om' ? 'Gara Fuula Duraatti Deebi’i' : 'Return to Public Portal'}
+              </button>
+            </div>
           </div>
         );
       case 'register-teacher':
         return (
           <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-6">
             <div className="text-center space-y-2">
-              <p className="text-xs font-semibold text-[#A68432]">Dedicated Teacher Registration</p>
+              <p className="text-xs font-semibold text-[#A68432]">
+                {lang === 'om' ? 'Liinkii Addaa Galmee Barsiisotaa' : 'Dedicated Teacher Registration'}
+              </p>
               <h1 className="font-display text-3xl font-bold text-[#0B2545]">
                 {lang === 'om' ? 'Galmee Barsiisotaa' : 'Teacher Registration Portal'}
               </h1>
               <p className="text-sm text-slate-600">
                 {lang === 'om'
-                  ? 'Liinkii qofaa barsiisotaa fi ustaazotaaf qophaa’e.'
+                  ? 'Liinkii qofaa barsiisotaa fi ustaazota Qur’aanaa galmeessuuf qophaa’e.'
                   : 'Standalone link for registering Quran & Islamic sciences instructors.'}
               </p>
             </div>
-            <Suspense fallback={<RouteLoadingFallback />}>
+            <Suspense fallback={<RouteLoadingFallback lang={lang} />}>
               <MultiTenantRegistrationShell
                 open={true}
+                inline={true}
+                lockPersonType={true}
+                lang={lang}
                 onClose={() => navigate('home')}
                 context="public"
                 defaultPersonType="teacher"
               />
             </Suspense>
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="text-xs font-semibold text-[#0B2545] hover:text-[#A68432] cursor-pointer"
+              >
+                ← {lang === 'om' ? 'Gara Fuula Duraatti Deebi’i' : 'Return to Public Portal'}
+              </button>
+            </div>
+          </div>
+        );
+      case 'register-board':
+        return (
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+            <div className="text-center space-y-2">
+              <p className="text-xs font-semibold text-[#A68432]">
+                {lang === 'om' ? 'Galmee Boordii fi Bulchiinsaa' : 'Dedicated Board & Management Registration'}
+              </p>
+              <h1 className="font-display text-3xl font-bold text-[#0B2545]">
+                {lang === 'om'
+                  ? 'Galmee Miseensota Boordii fi Bulchiinsaa'
+                  : 'School Board & Management Registration'}
+              </h1>
+              <p className="text-sm text-slate-600">
+                {lang === 'om'
+                  ? 'Gahee dhaabbataa fi damee keessaniin miseensa boordii ykn bulchiinsaa ta’aa galmaa’aa.'
+                  : 'Register board directors, executives, principals, and department heads with organizational roles.'}
+              </p>
+            </div>
+            <Suspense fallback={<RouteLoadingFallback lang={lang} />}>
+              <BoardManagementModule mode="public-registration" lang={lang} />
+            </Suspense>
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="text-xs font-semibold text-[#0B2545] hover:text-[#A68432] cursor-pointer"
+              >
+                ← {lang === 'om' ? 'Gara Fuula Duraatti Deebi’i' : 'Return to Public Portal'}
+              </button>
+            </div>
           </div>
         );
       case 'admin':
         return (
-          <Suspense fallback={<RouteLoadingFallback />}>
+          <Suspense fallback={<RouteLoadingFallback lang={lang} />}>
             <AdminDashboard
               lang={lang}
+              setLang={setLang}
               user={user}
               authReady={authReady}
               initialSection={param}
@@ -419,8 +545,9 @@ export default function App() {
         )}
         <main className="flex-1">{renderPage()}</main>
         {!isAdminView && (
-          <Footer lang={lang} settings={portalData.settings} navigate={navigate} />
+          <Footer lang={lang} setLang={setLang} settings={portalData.settings} navigate={navigate} />
         )}
+        <OfflineIndicator lang={lang} />
       </div>
     </ErrorBoundary>
   );

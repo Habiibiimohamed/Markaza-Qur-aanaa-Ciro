@@ -23,6 +23,7 @@ import { t, UI_COPY } from '../data/translations';
 import { sanitizeExternalUrl } from '../lib/crypto';
 import { EditorialTileArt, HeroCalligraphyPanel } from './GeometricArt';
 import { DailyVerseWidget } from './DailyVerseWidget';
+import { HonorRollSection } from './HonorRollSection';
 
 const CampusMap = lazy(() => import('./CampusMap'));
 
@@ -453,6 +454,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* 7.5 Top Students Honor Roll & Hifz Milestones */}
+      <section className="py-16 lg:py-20 bg-[#F2F5F9] border-t border-gray-200/70">
+        <HonorRollSection lang={lang} />
       </section>
 
       {/* 8. Admission CTA Band */}

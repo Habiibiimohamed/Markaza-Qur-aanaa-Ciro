@@ -44,6 +44,7 @@ import {
   updateGoogleCalendarEvent,
 } from '../../lib/googleCalendarAndDrive';
 import { INTERNATIONAL_TIMEZONES } from '../../data/multiTenantData';
+import { saveStore, STORE_KEYS } from '../../data/orgStore';
 import {
   ConfirmModal,
   EmptyState,
@@ -182,6 +183,12 @@ export const LiveSessionsModule: React.FC<LiveSessionsModuleProps> = ({
           }
         }
         await saveLiveSession(finalSession);
+        saveStore(
+          STORE_KEYS.liveSessionsMirror,
+          finalSession.id
+            ? sessions.map((s) => (s.id === finalSession.id ? finalSession : s))
+            : [{ ...finalSession, id: `ls-${Date.now()}` }, ...sessions]
+        );
         onNotify(
           withCalendar && finalSession.scheduledAt
             ? 'Live session saved and synced with Google Calendar.'
@@ -305,6 +312,10 @@ export const LiveSessionsModule: React.FC<LiveSessionsModuleProps> = ({
         }
       }
       await deleteLiveSession(deleting.id);
+      saveStore(
+        STORE_KEYS.liveSessionsMirror,
+        sessions.filter((s) => s.id !== deleting.id)
+      );
       onNotify('Live session deleted.', 'success');
       setDeleting(null);
       await onRefresh();

@@ -20,6 +20,8 @@ export type PageRoute =
   | 'auth'
   | 'register-student'
   | 'register-teacher'
+  | 'register-board'
+  | 'live-sessions'
   | 'mushaf'
   | 'admin'
   | 'not-found';
@@ -308,6 +310,10 @@ export type AdminSection =
   | 'announcements'
   | 'messages'
   | 'admissions'
+  | 'finance'
+  | 'id-cards'
+  | 'board'
+  | 'reports'
   | 'settings';
 
 export type LiveSessionStatus = 'scheduled' | 'live' | 'completed';

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
+  Briefcase,
   Check,
   Copy,
   ExternalLink,
   Globe,
   GraduationCap,
+  Radio,
   Shield,
   Users,
 } from 'lucide-react';
@@ -28,8 +30,8 @@ const PORTAL_LINKS: PortalLinkItem[] = [
     hashPath: '#/',
     labelOm: 'Liinkii Fuula Publicii',
     labelEn: 'Public Portal Link',
-    descOm: 'Odeeffannoo markazaa, sagantaalee 12, Mushafa fi barnoota online.',
-    descEn: 'Center homepage, 12 courses, Mushaf reader, and e-learning.',
+    descOm: 'Odeeffannoo markazaa, sagantaalee 12, Aayaa guyyaa fi galmee kabajaa.',
+    descEn: 'Homepage, 12 courses, Daily Ayah, Honor Roll, and Mushaf reader.',
     icon: <Globe className="w-4 h-4" />,
   },
   {
@@ -38,8 +40,8 @@ const PORTAL_LINKS: PortalLinkItem[] = [
     hashPath: '#/register/student',
     labelOm: 'Liinkii Galmee Barattootaa',
     labelEn: 'Student Registration Link',
-    descOm: 'Unka galmee barattootaa adda baafame (qofaa).',
-    descEn: 'Dedicated standalone registration link for new students.',
+    descOm: 'Fuula galmee barattootaa adda baafame (qofaa).',
+    descEn: 'Direct standalone page for enrolling new students.',
     icon: <GraduationCap className="w-4 h-4" />,
   },
   {
@@ -48,9 +50,29 @@ const PORTAL_LINKS: PortalLinkItem[] = [
     hashPath: '#/register/teacher',
     labelOm: 'Liinkii Galmee Barsiisotaa',
     labelEn: 'Teacher Registration Link',
-    descOm: 'Unka galmee barsiisotaa adda baafame (qofaa).',
-    descEn: 'Dedicated standalone registration link for educators.',
+    descOm: 'Fuula galmee barsiisotaa adda baafame (qofaa).',
+    descEn: 'Direct standalone page for onboarding Quran instructors.',
     icon: <Users className="w-4 h-4" />,
+  },
+  {
+    id: 'board-reg',
+    route: 'register-board',
+    hashPath: '#/register/board',
+    labelOm: 'Galmee Boordii & Bulchiinsaa',
+    labelEn: 'Board & Management Registration',
+    descOm: 'Miseensota boordii fi gaggeessitoota gahee isaanii waliin galmeessi.',
+    descEn: 'Register school board and executive management members with roles.',
+    icon: <Briefcase className="w-4 h-4" />,
+  },
+  {
+    id: 'live-sessions',
+    route: 'live-sessions',
+    hashPath: '#/live-sessions',
+    labelOm: 'Kutaalee Barnootaa Live',
+    labelEn: 'Live Study Sessions Link',
+    descOm: 'Kutaalee halaqah kallattii seeni, hirmaannaa galmeessi.',
+    descEn: 'Join active live study circles and open the classroom studio.',
+    icon: <Radio className="w-4 h-4" />,
   },
   {
     id: 'admin',
@@ -58,8 +80,8 @@ const PORTAL_LINKS: PortalLinkItem[] = [
     hashPath: '#/admin',
     labelOm: 'Liinkii Admin Console',
     labelEn: 'Admin Portal Link',
-    descOm: 'Fuula bulchiinsaa nageenya qabu (Admin qofa).',
-    descEn: 'Protected administration console for staff.',
+    descOm: 'Bulchiinsa faayinaansii, ID PDF/PNG, boordii fi gabaasawwan.',
+    descEn: 'Protected console: Finance, ID cards, Board, Exams & Reports.',
     icon: <Shield className="w-4 h-4" />,
   },
 ];
@@ -84,18 +106,19 @@ export const PortalLinksCard: React.FC<{
     <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
       <div>
         <p className="text-xs font-semibold text-[#A68432]">
-          {lang === 'om' ? 'Liinkiiwwan Addaa' : 'Separate Direct Portal Links'}
+          {lang === 'om' ? 'Liinkiiwwan Addaa' : 'Dedicated Direct Portal & Registration Links'}
         </p>
         <h3 className="font-display text-xl font-bold text-[#0B2545] mt-0.5">
           {lang === 'om'
-            ? 'Galmee Barataa, Barsiisaa, Public fi Admin'
-            : 'Student, Teacher, Public & Admin Access'}
+            ? 'Liinkii Barataa, Barsiisaa, Boordii, Live & Admin'
+            : 'Direct Access for Every Role & Registration Flow'}
         </h3>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {PORTAL_LINKS.map((item) => {
           const isCopied = copiedId === item.id;
+          const fullUrl = getFullUrl(item.hashPath);
           return (
             <div
               key={item.id}
@@ -114,14 +137,17 @@ export const PortalLinksCard: React.FC<{
                 </p>
               </div>
               <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => navigate(item.route)}
+                <a
+                  href={fullUrl}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.route);
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-[#0B2545] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#071A33] cursor-pointer"
                 >
-                  <span>{lang === 'om' ? 'Bani' : 'Open'}</span>
+                  <span>{lang === 'om' ? 'Bani' : 'Open Page'}</span>
                   <ExternalLink className="w-3 h-3" />
-                </button>
+                </a>
                 <button
                   type="button"
                   onClick={() => handleCopy(item)}
@@ -130,12 +156,12 @@ export const PortalLinksCard: React.FC<{
                   {isCopied ? (
                     <>
                       <Check className="w-3 h-3 text-emerald-600" />
-                      <span>Copied</span>
+                      <span>{lang === 'om' ? 'Garagalfameera' : 'Copied'}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3 h-3" />
-                      <span>Copy Link</span>
+                      <span>{lang === 'om' ? 'URL Garagalchi' : 'Copy URL'}</span>
                     </>
                   )}
                 </button>

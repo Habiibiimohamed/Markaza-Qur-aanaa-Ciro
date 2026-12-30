@@ -451,6 +451,9 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                 displayName={userProfile?.displayName || user.displayName || 'Learner'}
                 courses={courses}
                 navigate={navigate}
+                lang={lang}
+                studentId={user.uid}
+                progress={progress}
               />
               <MultiTenantRegistrationShell
                 open={showRegShell}
