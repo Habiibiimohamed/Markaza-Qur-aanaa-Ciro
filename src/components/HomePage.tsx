@@ -29,6 +29,9 @@ const CampusMap = lazy(() => import('./CampusMap'));
 const DailyQuranQuiz = lazy(() =>
   import('./DailyQuranQuiz').then((m) => ({ default: m.DailyQuranQuiz }))
 );
+const PrayerAndQiblaWidget = lazy(() =>
+  import('./PrayerAndQiblaWidget').then((m) => ({ default: m.PrayerAndQiblaWidget }))
+);
 
 interface HomePageProps {
   lang: Language;
@@ -112,6 +115,21 @@ export const HomePage: React.FC<HomePageProps> = ({
             }
           >
             <DailyQuranQuiz lang={lang} compact />
+          </Suspense>
+        </div>
+      </section>
+
+      {/* Prayer Times & Qibla Direction Finder */}
+      <section className="py-12 bg-white border-b border-gray-200/70">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <Suspense
+            fallback={
+              <div className="h-[320px] rounded-2xl border border-slate-200 bg-[#F2F5F9] flex items-center justify-center text-sm text-slate-500">
+                {lang === 'om' ? 'Yeroo salaataa fi kallattii Qiblaa fe’aa jira...' : 'Loading prayer times & Qibla finder...'}
+              </div>
+            }
+          >
+            <PrayerAndQiblaWidget lang={lang} />
           </Suspense>
         </div>
       </section>

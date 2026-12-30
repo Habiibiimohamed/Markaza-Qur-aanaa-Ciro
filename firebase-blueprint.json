@@ -289,13 +289,81 @@
     },
     "AdminRecord": {
       "title": "AdminRecord",
-      "description": "Role grant document for additional verified administrators.",
+      "description": "Authoritative RBAC grant document for staff and administrators enforcing roles, granular permissions, and account suspension status.",
       "type": "object",
       "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "email": { "type": "string", "maxLength": 160 },
-        "role": { "type": "string", "enum": ["admin", "editor"] }
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor", "registrar", "accountant", "board_member", "teacher"] },
+        "permissions": {
+          "type": "array",
+          "description": "Bounded list of granted PermissionKey strings (max 20)."
+        },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["role"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile storing role, optional granular permissions, and active/suspended status (PII restricted to owner or authorized staff).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor", "registrar", "accountant", "board_member", "teacher", "student", "parent"] },
+        "permissions": {
+          "type": "array",
+          "description": "Bounded list of effective PermissionKey strings (max 20)."
+        },
+        "phone": { "type": "string", "maxLength": 40 },
+        "age": { "type": "string", "maxLength": 10 },
+        "courseInterest": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "RoleDefinition": {
+      "title": "RoleDefinition",
+      "description": "Configurable RBAC role template defining default permissions for a role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["super_admin", "admin", "editor", "registrar", "accountant", "board_member", "teacher", "student", "parent"] },
+        "labelEn": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "labelOm": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "descriptionEn": { "type": "string", "maxLength": 400 },
+        "descriptionOm": { "type": "string", "maxLength": 400 },
+        "permissions": {
+          "type": "array",
+          "description": "Bounded list of default PermissionKey strings (max 20)."
+        },
+        "isStaff": { "type": "boolean" },
+        "isSystem": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "labelEn", "labelOm", "permissions", "isStaff"]
+    },
+    "RoleAuditLog": {
+      "title": "RoleAuditLog",
+      "description": "Immutable append-only RBAC audit log entry recording role, permission, and status changes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetEmail": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "action": { "type": "string", "enum": ["role_updated", "permissions_updated", "status_updated", "role_template_updated", "grant_removed"] },
+        "previousRole": { "type": "string", "maxLength": 40 },
+        "newRole": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "targetUid", "targetEmail", "action", "summary", "createdAt"]
     }
   },
   "firestore": {
@@ -303,15 +371,18 @@
     "/programs/{programId}": { "schema": { "$ref": "#/entities/Program" }, "description": "Public educational program catalog." },
     "/teachers/{teacherId}": { "schema": { "$ref": "#/entities/Teacher" }, "description": "Public approved teacher profiles." },
     "/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Public verified achievements." },
-    "/news/{articleId}": { "schema": { "$ref": "#/entities/NewsArticle" }, "description": "News articles (published visible publicly, drafts admin-only)." },
+    "/news/{articleId}": { "schema": { "$ref": "#/entities/NewsArticle" }, "description": "News articles (published visible publicly, drafts staff/CMS only)." },
     "/gallery/{itemId}": { "schema": { "$ref": "#/entities/GalleryItem" }, "description": "Categorized gallery entries." },
     "/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Public E-Learning course listings." },
     "/library/{resourceId}": { "schema": { "$ref": "#/entities/LibraryResource" }, "description": "Digital library entries." },
     "/faqs/{faqId}": { "schema": { "$ref": "#/entities/FaqItem" }, "description": "Editable FAQ items." },
-    "/admissions/{applicationId}": { "schema": { "$ref": "#/entities/AdmissionApplication" }, "description": "Private student admission applications (PII isolated, admin read/update)." },
+    "/admissions/{applicationId}": { "schema": { "$ref": "#/entities/AdmissionApplication" }, "description": "Private student admission applications (PII isolated, manage_admissions/admin only)." },
     "/admission_status/{lookupKey}": { "schema": { "$ref": "#/entities/AdmissionStatusPublic" }, "description": "PII-free status projection keyed by SHA-256 hash." },
-    "/contact_messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Private contact inquiries (admin read/update)." },
+    "/contact_messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Private contact inquiries (manage_messages/admin only)." },
     "/users/{userId}/progress/{lessonId}": { "schema": { "$ref": "#/entities/LearnerProgress" }, "description": "Private per-learner progress records." },
-    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "RBAC admin registry." }
+    "/user_profiles/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Role-based user account profiles (PII protected)." },
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Authoritative RBAC grant registry." },
+    "/role_definitions/{roleId}": { "schema": { "$ref": "#/entities/RoleDefinition" }, "description": "Configurable role permission templates." },
+    "/role_audit_logs/{logId}": { "schema": { "$ref": "#/entities/RoleAuditLog" }, "description": "Immutable RBAC change audit trail." }
   }
 }

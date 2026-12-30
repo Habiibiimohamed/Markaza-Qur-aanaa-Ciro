@@ -691,7 +691,12 @@ export const TeachersModule: React.FC<TeachersModuleProps> = ({
                       <option value="student">Student</option>
                       <option value="parent">Parent</option>
                       <option value="teacher">Teacher</option>
+                      <option value="editor">Editor</option>
+                      <option value="registrar">Registrar</option>
+                      <option value="accountant">Accountant</option>
+                      <option value="board_member">Board Member</option>
                       <option value="admin">Admin</option>
+                      <option value="super_admin">Super Admin</option>
                     </select>
                   </td>
                 </tr>

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Language, PageRoute, SiteSettings, UserRole } from '../types';
+import { isStaffRole } from '../data/rbac';
 import { t, UI_COPY } from '../data/translations';
 import { sanitizeExternalUrl } from '../lib/crypto';
 import { BrandMark } from './GeometricArt';
@@ -183,7 +184,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => {
-              navigate(isSignedIn && userRole === 'admin' ? 'admin' : 'auth');
+              navigate(isSignedIn && isStaffRole(userRole) ? 'admin' : 'auth');
               setMobileOpen(false);
             }}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#C8A44D]/70 bg-[#F8F2E2]/55 text-xs font-semibold text-[#0B2545] hover:bg-[#F8F2E2] transition-colors whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer"
@@ -191,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
             <UserCheck className="w-3.5 h-3.5 text-[#A68432]" />
             <span>
               {isSignedIn
-                ? userRole === 'admin'
+                ? isStaffRole(userRole)
                   ? 'Admin'
                   : t(UI_COPY.nav.account, lang)
                 : t(UI_COPY.nav.signIn, lang)}
@@ -277,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  navigate(isSignedIn && userRole === 'admin' ? 'admin' : 'auth');
+                  navigate(isSignedIn && isStaffRole(userRole) ? 'admin' : 'auth');
                   setMobileOpen(false);
                 }}
                 className="w-full text-left px-3 py-3 rounded-lg bg-[#F8F2E2] text-[#0B2545] text-sm font-semibold flex items-center gap-2 min-h-[44px]"
@@ -285,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <UserCheck className="w-4 h-4 text-[#A68432]" />
                 <span>
                   {isSignedIn
-                    ? userRole === 'admin'
+                    ? isStaffRole(userRole)
                       ? t(UI_COPY.nav.adminPortal, lang)
                       : t(UI_COPY.nav.account, lang)
                     : t(UI_COPY.nav.signIn, lang)}

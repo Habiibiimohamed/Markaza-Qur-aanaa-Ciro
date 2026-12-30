@@ -8,7 +8,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // ---------- Shared Primitives ----------
+    // ---------- Shared Identity & RBAC Primitives ----------
     function isSignedIn() {
       return request.auth != null;
     }
@@ -17,10 +17,55 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isBootstrappedSuperAdmin() {
+      return isVerifiedUser() &&
+        ('email' in request.auth.token &&
+          request.auth.token.email.lower() == 'habiibiimohamed@gmail.com');
+    }
+
+    function hasAdminDoc() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isActiveAdminDoc(data) {
+      return !('status' in data) || data.status == 'active';
+    }
+
+    // Tier 1: Full owner / super_admin / admin access (instant lockout if suspended)
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        hasAdminDoc() &&
+        isActiveAdminDoc(adminDoc()) &&
+        adminDoc().role in ['super_admin', 'admin']
+      );
+    }
+
+    // Alias kept for existing rule clarity
     function isAdmin() {
-      return isVerifiedUser() && (
-        ('email' in request.auth.token && request.auth.token.email.lower() == 'habiibiimohamed@gmail.com') ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      return isSuperAdmin();
+    }
+
+    // Granular permission check backed strictly by /admins/{uid} (never client claims)
+    function hasPermission(perm) {
+      return isSuperAdmin() || (
+        hasAdminDoc() &&
+        isActiveAdminDoc(adminDoc()) &&
+        ('permissions' in adminDoc()) &&
+        adminDoc().permissions is list &&
+        perm in adminDoc().permissions
+      );
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || (
+        hasAdminDoc() &&
+        isActiveAdminDoc(adminDoc()) &&
+        adminDoc().role in ['super_admin', 'admin', 'editor', 'registrar', 'accountant', 'board_member', 'teacher']
       );
     }
 
@@ -55,6 +100,30 @@ service cloud.firestore {
 
     function optUrl(data, key) {
       return !(key in data) || isSafeUrl(data[key]);
+    }
+
+    function isValidPermissionList(perms) {
+      return perms is list &&
+        perms.size() <= 20 &&
+        (perms.size() == 0 || perms[0] is string) &&
+        perms.hasOnly([
+          'view_dashboard',
+          'edit_basic_data',
+          'manage_roles',
+          'manage_settings',
+          'manage_cms',
+          'manage_courses',
+          'manage_media',
+          'manage_teachers',
+          'manage_students',
+          'manage_admissions',
+          'manage_messages',
+          'manage_finance',
+          'manage_id_cards',
+          'manage_board',
+          'view_analytics',
+          'view_reports'
+        ]);
     }
 
     // ---------- Entity Validation Blueprints ----------
@@ -354,21 +423,27 @@ service cloud.firestore {
 
     function isValidAdminRecord(data) {
       return data.keys().hasAll(['role']) &&
-        data.keys().hasOnly(['email', 'role']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'permissions', 'status', 'updatedAt']) &&
+        optStr(data, 'uid', 128) &&
         optStr(data, 'email', 160) &&
-        data.role in ['admin', 'editor'];
+        optStr(data, 'displayName', 120) &&
+        data.role in ['super_admin', 'admin', 'editor', 'registrar', 'accountant', 'board_member', 'teacher'] &&
+        (!('permissions' in data) || isValidPermissionList(data.permissions)) &&
+        (!('status' in data) || data.status in ['active', 'suspended']) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
-          'uid', 'email', 'displayName', 'role', 'phone', 'age', 'courseInterest', 'status',
-          'createdAt', 'updatedAt'
+          'uid', 'email', 'displayName', 'role', 'permissions',
+          'phone', 'age', 'courseInterest', 'status', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
-        data.role in ['admin', 'teacher', 'student', 'parent'] &&
+        data.role in ['super_admin', 'admin', 'editor', 'registrar', 'accountant', 'board_member', 'teacher', 'student', 'parent'] &&
+        (!('permissions' in data) || isValidPermissionList(data.permissions)) &&
         optStr(data, 'phone', 40) &&
         optStr(data, 'age', 10) &&
         optStr(data, 'courseInterest', 120) &&
@@ -377,83 +452,129 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // ---------- Collections ----------
+    function isValidRoleDefinition(data) {
+      return data.keys().hasAll(['id', 'labelEn', 'labelOm', 'permissions', 'isStaff']) &&
+        data.keys().hasOnly([
+          'id', 'labelEn', 'labelOm', 'descriptionEn', 'descriptionOm',
+          'permissions', 'isStaff', 'isSystem', 'updatedAt'
+        ]) &&
+        data.id in ['super_admin', 'admin', 'editor', 'registrar', 'accountant', 'board_member', 'teacher', 'student', 'parent'] &&
+        data.labelEn is string && data.labelEn.size() >= 1 && data.labelEn.size() <= 80 &&
+        data.labelOm is string && data.labelOm.size() >= 1 && data.labelOm.size() <= 80 &&
+        optStr(data, 'descriptionEn', 400) &&
+        optStr(data, 'descriptionOm', 400) &&
+        isValidPermissionList(data.permissions) &&
+        data.isStaff is bool &&
+        (!('isSystem' in data) || data.isSystem is bool) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidRoleAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'targetUid', 'targetEmail', 'action', 'summary', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'actorUid', 'actorEmail', 'targetUid', 'targetEmail',
+          'action', 'previousRole', 'newRole', 'summary', 'createdAt'
+        ]) &&
+        optStr(data, 'id', 128) &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        data.targetEmail is string && data.targetEmail.size() >= 1 && data.targetEmail.size() <= 160 &&
+        data.action in ['role_updated', 'permissions_updated', 'status_updated', 'role_template_updated', 'grant_removed'] &&
+        optStr(data, 'previousRole', 40) &&
+        optStr(data, 'newRole', 40) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------- Public & CMS Collections ----------
     match /settings/{settingId} {
       allow get: if isValidId(settingId);
       allow list: if false;
-      allow create: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
-      allow update: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
-      allow delete: if isAdmin() && isValidId(settingId);
+      allow create: if isValidId(settingId) && isValidSiteSettings(incoming()) && hasPermission('manage_settings');
+      allow update: if isValidId(settingId) && isValidSiteSettings(incoming()) && (
+        hasPermission('manage_settings') ||
+        (hasPermission('edit_basic_data') && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'heroTitleOm', 'heroTitleEn', 'heroSubtitleOm', 'heroSubtitleEn',
+          'welcomeTitleOm', 'welcomeTitleEn', 'welcomeBodyOm', 'welcomeBodyEn',
+          'directorName', 'directorTitleOm', 'directorTitleEn', 'directorMessageOm', 'directorMessageEn',
+          'historyOm', 'historyEn', 'visionOm', 'visionEn', 'missionOm', 'missionEn',
+          'philosophyOm', 'philosophyEn', 'enrollmentNoticeOm', 'enrollmentNoticeEn',
+          'address', 'phone', 'whatsapp', 'email', 'officeHours',
+          'mapUrl', 'facebookUrl', 'telegramUrl', 'youtubeUrl'
+        ]))
+      );
+      allow delete: if isSuperAdmin() && isValidId(settingId);
     }
 
     match /programs/{programId} {
       allow get: if isValidId(programId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(programId) && isValidProgram(incoming());
-      allow update: if isAdmin() && isValidId(programId) && isValidProgram(incoming());
-      allow delete: if isAdmin() && isValidId(programId);
+      allow create: if isValidId(programId) && isValidProgram(incoming()) && hasPermission('manage_courses');
+      allow update: if isValidId(programId) && isValidProgram(incoming()) && (hasPermission('manage_courses') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(programId) && hasPermission('manage_courses');
     }
 
     match /teachers/{teacherId} {
       allow get: if isValidId(teacherId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(teacherId) && isValidTeacher(incoming());
-      allow update: if isAdmin() && isValidId(teacherId) && isValidTeacher(incoming());
-      allow delete: if isAdmin() && isValidId(teacherId);
+      allow create: if isValidId(teacherId) && isValidTeacher(incoming()) && hasPermission('manage_teachers');
+      allow update: if isValidId(teacherId) && isValidTeacher(incoming()) && (hasPermission('manage_teachers') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(teacherId) && hasPermission('manage_teachers');
     }
 
     match /achievements/{achievementId} {
       allow get: if isValidId(achievementId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(achievementId) && isValidAchievement(incoming());
-      allow update: if isAdmin() && isValidId(achievementId) && isValidAchievement(incoming());
-      allow delete: if isAdmin() && isValidId(achievementId);
+      allow create: if isValidId(achievementId) && isValidAchievement(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow update: if isValidId(achievementId) && isValidAchievement(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(achievementId) && hasPermission('manage_cms');
     }
 
     match /news/{articleId} {
-      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
-      allow list: if existing().status == 'published' || isAdmin();
-      allow create: if isAdmin() && isValidId(articleId) && isValidNewsArticle(incoming());
-      allow update: if isAdmin() && isValidId(articleId) && isValidNewsArticle(incoming());
-      allow delete: if isAdmin() && isValidId(articleId);
+      allow get: if isValidId(articleId) && (existing().status == 'published' || hasPermission('manage_cms'));
+      allow list: if existing().status == 'published' || hasPermission('manage_cms');
+      allow create: if isValidId(articleId) && isValidNewsArticle(incoming()) && hasPermission('manage_cms');
+      allow update: if isValidId(articleId) && isValidNewsArticle(incoming()) && hasPermission('manage_cms');
+      allow delete: if isValidId(articleId) && hasPermission('manage_cms');
     }
 
     match /gallery/{itemId} {
       allow get: if isValidId(itemId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming());
-      allow update: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming());
-      allow delete: if isAdmin() && isValidId(itemId);
+      allow create: if isValidId(itemId) && isValidGalleryItem(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow update: if isValidId(itemId) && isValidGalleryItem(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(itemId) && hasPermission('manage_cms');
     }
 
     match /courses/{courseId} {
       allow get: if isValidId(courseId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming());
-      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming());
-      allow delete: if isAdmin() && isValidId(courseId);
+      allow create: if isValidId(courseId) && isValidCourse(incoming()) && hasPermission('manage_courses');
+      allow update: if isValidId(courseId) && isValidCourse(incoming()) && hasPermission('manage_courses');
+      allow delete: if isValidId(courseId) && hasPermission('manage_courses');
     }
 
     match /library/{resourceId} {
       allow get: if isValidId(resourceId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(resourceId) && isValidLibraryResource(incoming());
-      allow update: if isAdmin() && isValidId(resourceId) && isValidLibraryResource(incoming());
-      allow delete: if isAdmin() && isValidId(resourceId);
+      allow create: if isValidId(resourceId) && isValidLibraryResource(incoming()) && hasPermission('manage_media');
+      allow update: if isValidId(resourceId) && isValidLibraryResource(incoming()) && hasPermission('manage_media');
+      allow delete: if isValidId(resourceId) && hasPermission('manage_media');
     }
 
     match /faqs/{faqId} {
       allow get: if isValidId(faqId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(faqId) && isValidFaqItem(incoming());
-      allow update: if isAdmin() && isValidId(faqId) && isValidFaqItem(incoming());
-      allow delete: if isAdmin() && isValidId(faqId);
+      allow create: if isValidId(faqId) && isValidFaqItem(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow update: if isValidId(faqId) && isValidFaqItem(incoming()) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(faqId) && hasPermission('manage_cms');
     }
 
-    // Private PII student admissions: public can create ONLY pending applications atomically paired with /admission_status
+    // ---------- Private PII Admissions (Split Collection) ----------
     match /admissions/{applicationId} {
-      allow get: if isAdmin() && isValidId(applicationId);
-      allow list: if isAdmin();
+      allow get: if isValidId(applicationId) && hasPermission('manage_admissions');
+      allow list: if hasPermission('manage_admissions');
       allow create: if isValidId(applicationId) &&
         isValidAdmission(incoming()) &&
         incoming().applicationNumber == applicationId &&
@@ -463,19 +584,18 @@ service cloud.firestore {
         existsAfter(/databases/$(database)/documents/admission_status/$(incoming().lookupKey));
       allow update: if isValidId(applicationId) &&
         isValidAdmission(incoming()) &&
-        isAdmin() &&
+        hasPermission('manage_admissions') &&
         incoming().applicationNumber == existing().applicationNumber &&
         incoming().lookupKey == existing().lookupKey &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publicNote', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(applicationId);
+      allow delete: if isValidId(applicationId) && isSuperAdmin();
     }
 
-    // PII-free status projection keyed by SHA-256(applicationNumber + ":" + normalizedParentPhone)
     match /admission_status/{lookupKey} {
       allow get: if isValidLookupKey(lookupKey);
-      allow list: if isAdmin();
+      allow list: if hasPermission('manage_admissions');
       allow create: if isValidLookupKey(lookupKey) &&
         isValidAdmissionStatus(incoming()) &&
         incoming().status == 'pending' &&
@@ -484,115 +604,167 @@ service cloud.firestore {
         existsAfter(/databases/$(database)/documents/admissions/$(incoming().applicationNumber));
       allow update: if isValidLookupKey(lookupKey) &&
         isValidAdmissionStatus(incoming()) &&
-        isAdmin() &&
+        hasPermission('manage_admissions') &&
         incoming().applicationNumber == existing().applicationNumber &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publicNote', 'updatedDateLabel', 'updatedAt']);
-      allow delete: if isAdmin() && isValidLookupKey(lookupKey);
+      allow delete: if isValidLookupKey(lookupKey) && isSuperAdmin();
     }
 
-    // Public contact inquiries: write-only for public, read/review for admin
+    // ---------- Public Contact Inquiries ----------
     match /contact_messages/{messageId} {
-      allow get: if isAdmin() && isValidId(messageId);
-      allow list: if isAdmin();
+      allow get: if isValidId(messageId) && hasPermission('manage_messages');
+      allow list: if hasPermission('manage_messages');
       allow create: if isValidId(messageId) &&
         isValidContactMessage(incoming()) &&
         incoming().status == 'new' &&
         incoming().createdAt == request.time;
       allow update: if isValidId(messageId) &&
         isValidContactMessage(incoming()) &&
-        isAdmin() &&
+        hasPermission('manage_messages') &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
-      allow delete: if isAdmin() && isValidId(messageId);
+      allow delete: if isValidId(messageId) && isSuperAdmin();
     }
 
-    // Private learner progress scoped per authenticated user
+    // ---------- Private Learner Progress ----------
     match /users/{userId}/progress/{lessonId} {
-      allow get: if isValidId(userId) && isValidId(lessonId) && ((isVerifiedUser() && request.auth.uid == userId) || isAdmin());
-      allow list: if isValidId(userId) && ((isVerifiedUser() && request.auth.uid == userId) || isAdmin());
+      allow get: if isValidId(userId) && isValidId(lessonId) && ((isVerifiedUser() && request.auth.uid == userId) || hasPermission('view_analytics'));
+      allow list: if isValidId(userId) && ((isVerifiedUser() && request.auth.uid == userId) || hasPermission('view_analytics'));
       allow create: if isValidId(userId) && isValidId(lessonId) && isVerifiedUser() && request.auth.uid == userId &&
         isValidLearnerProgress(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time;
       allow update: if isValidId(userId) && isValidId(lessonId) && isVerifiedUser() && request.auth.uid == userId &&
         isValidLearnerProgress(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'quizScore', 'updatedAt']);
-      allow delete: if isValidId(userId) && isValidId(lessonId) && ((isVerifiedUser() && request.auth.uid == userId) || isAdmin());
+      allow delete: if isValidId(userId) && isValidId(lessonId) && ((isVerifiedUser() && request.auth.uid == userId) || isSuperAdmin());
     }
 
-    // Role-based user profiles: users can self-register ONLY as student or parent; only admins can promote or add staff/admin-created records
+    // ---------- Role-Based User Profiles ----------
     match /user_profiles/{userId} {
-      allow get: if isValidId(userId) && ((isSignedIn() && request.auth.uid == userId) || isAdmin());
-      allow list: if isAdmin();
+      allow get: if isValidId(userId) && ((isSignedIn() && request.auth.uid == userId) || isStaff());
+      allow list: if hasPermission('manage_roles') || hasPermission('manage_students') || hasPermission('manage_teachers') || hasPermission('view_analytics') || hasPermission('view_reports') || hasPermission('edit_basic_data');
       allow create: if isValidId(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == userId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        ((isSignedIn() && request.auth.uid == userId && incoming().role in ['student', 'parent']) || isAdmin());
+        (
+          (
+            isSignedIn() &&
+            request.auth.uid == userId &&
+            incoming().role in ['student', 'parent'] &&
+            !('permissions' in incoming()) &&
+            (!('status' in incoming()) || incoming().status == 'active')
+          ) ||
+          (isBootstrappedSuperAdmin() && request.auth.uid == userId) ||
+          isSuperAdmin() ||
+          (hasPermission('manage_roles') && incoming().role != 'super_admin') ||
+          (hasPermission('manage_students') && incoming().role == 'student' && !('permissions' in incoming()))
+        );
       allow update: if isValidId(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
+          // Owner editing their own basic profile fields only (never role/permissions/status)
           (isSignedIn() && request.auth.uid == userId &&
             incoming().role == existing().role &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
-          isAdmin()
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'age', 'courseInterest', 'updatedAt'])) ||
+          // Staff with edit_basic_data or manage_students editing non-privilege basic data only
+          ((hasPermission('edit_basic_data') || hasPermission('manage_students')) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'age', 'courseInterest', 'updatedAt'])) ||
+          // Non-super-admin role manager cannot escalate or modify super_admin accounts
+          (hasPermission('manage_roles') && existing().role != 'super_admin' && incoming().role != 'super_admin') ||
+          isSuperAdmin()
         );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isValidId(userId) && (
+        isSuperAdmin() ||
+        (hasPermission('manage_roles') && existing().role != 'super_admin') ||
+        (hasPermission('manage_students') && existing().role == 'student')
+      );
     }
 
-    // Extended Admin Console Modules (public read where appropriate, strictly admin write)
+    // ---------- Extended Admin Console Modules ----------
     match /live_sessions/{sessionId} {
       allow get: if isValidId(sessionId);
       allow list: if true;
-      allow create, update, delete: if isAdmin() && isValidId(sessionId);
+      allow create, update, delete: if isValidId(sessionId) && hasPermission('manage_courses');
     }
 
     match /videos/{videoId} {
       allow get: if isValidId(videoId);
       allow list: if true;
-      allow create, update, delete: if isAdmin() && isValidId(videoId);
+      allow create, update, delete: if isValidId(videoId) && hasPermission('manage_media');
     }
 
     match /recording_topics/{topicId} {
       allow get: if isValidId(topicId);
       allow list: if true;
-      allow create, update, delete: if isAdmin() && isValidId(topicId);
+      allow create, update, delete: if isValidId(topicId) && hasPermission('manage_media');
     }
 
     match /recordings/{recId} {
       allow get: if isValidId(recId);
       allow list: if true;
-      allow create, update, delete: if isAdmin() && isValidId(recId);
+      allow create, update, delete: if isValidId(recId) && hasPermission('manage_media');
     }
 
     match /announcements/{annId} {
       allow get: if isValidId(annId);
       allow list: if true;
-      allow create, update, delete: if isAdmin() && isValidId(annId);
+      allow create, update: if isValidId(annId) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(annId) && hasPermission('manage_cms');
     }
 
     match /homepage_cms/{docId} {
       allow get: if isValidId(docId);
       allow list: if false;
-      allow create, update, delete: if isAdmin() && isValidId(docId);
+      allow create, update: if isValidId(docId) && (hasPermission('manage_cms') || hasPermission('edit_basic_data'));
+      allow delete: if isValidId(docId) && hasPermission('manage_cms');
     }
 
     match /admin_settings/{docId} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if isAdmin() && isValidId(docId);
+      allow get, list: if hasPermission('manage_settings') || isSuperAdmin();
+      allow create, update, delete: if isValidId(docId) && (hasPermission('manage_settings') || isSuperAdmin());
     }
 
-    // Admin registry
+    // ---------- RBAC Grant Registry ----------
     match /admins/{adminUid} {
-      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming());
-      allow update: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming());
-      allow delete: if isAdmin() && isValidId(adminUid);
+      allow get: if isValidId(adminUid) && (hasPermission('manage_roles') || isSuperAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
+      allow list: if hasPermission('manage_roles') || isSuperAdmin();
+      allow create: if isValidId(adminUid) && isValidAdminRecord(incoming()) && (
+        isSuperAdmin() || (hasPermission('manage_roles') && incoming().role != 'super_admin')
+      );
+      allow update: if isValidId(adminUid) && isValidAdminRecord(incoming()) && (
+        isSuperAdmin() || (hasPermission('manage_roles') && existing().role != 'super_admin' && incoming().role != 'super_admin')
+      );
+      allow delete: if isValidId(adminUid) && (
+        isSuperAdmin() || (hasPermission('manage_roles') && existing().role != 'super_admin')
+      );
+    }
+
+    // ---------- Configurable Role Definitions ----------
+    match /role_definitions/{roleId} {
+      allow get: if isValidId(roleId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(roleId) && isValidRoleDefinition(incoming()) && incoming().id == roleId && (hasPermission('manage_roles') || isSuperAdmin());
+      allow update: if isValidId(roleId) && isValidRoleDefinition(incoming()) && incoming().id == existing().id && (hasPermission('manage_roles') || isSuperAdmin());
+      allow delete: if false;
+    }
+
+    // ---------- Immutable RBAC Audit Logs ----------
+    match /role_audit_logs/{logId} {
+      allow get: if isValidId(logId) && (hasPermission('manage_roles') || isSuperAdmin());
+      allow list: if hasPermission('manage_roles') || isSuperAdmin();
+      allow create: if isValidId(logId) &&
+        isValidRoleAuditLog(incoming()) &&
+        (hasPermission('manage_roles') || isSuperAdmin()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

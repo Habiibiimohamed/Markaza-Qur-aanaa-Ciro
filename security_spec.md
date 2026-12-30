@@ -1,27 +1,32 @@
-# Security Specification — Markaza Qur'aanaa Public Portal
+# Security Specification — Markaza Qur'aanaa Portal & RBAC
 
 ## 1. Data Invariants
 1. **Default-Deny Catch-All**: Every Firestore path is denied unless explicitly matched.
-2. **PII Isolation (Split Collection)**:
-   - `/admissions/{applicationId}` stores sensitive student/guardian fields (`fullName`, `dateOfBirth`, `phone`, `address`, `parentName`, `parentPhone`, `photoFileName`, `documentFileName`). Public clients can ONLY `create` with `status == 'pending'`, `privacyConsent == true`, and server timestamps (`createdAt == request.time`, `updatedAt == request.time`). Reading, listing, updating, and deleting require `isAdmin()`.
-   - `/admission_status/{lookupKey}` stores zero PII and is keyed by a 64-character lowercase hex SHA-256 hash of `applicationNumber + ":" + normalizedParentPhone`. Public `list` is forbidden; only exact single-document `get` is permitted.
-   - Creation of an admission and its status projection MUST happen atomically in the same batch (`existsAfter()` check on both sides).
-3. **Draft Isolation on News**: `/news/{articleId}` restricts public `get` and `list` strictly to `resource.data.status == 'published'`.
-4. **RBAC Admin Protection**: `isAdmin()` requires `request.auth != null` and either `request.auth.token.email_verified == true && request.auth.token.email == 'habiibiimohamed@gmail.com'` OR an existing `/admins/{request.auth.uid}` document.
-5. **Private Learner Progress**: `/users/{userId}/progress/{lessonId}` is scoped strictly to `request.auth.uid == userId && request.auth.token.email_verified == true` (or `isAdmin()`).
-6. **Public Contact Inbox**: `/contact_messages/{messageId}` allows public `create` ONLY with `status == 'new'` and server timestamps. Read, list, update, and delete require `isAdmin()`.
-7. **ID & Size Hardening**: Every single-document `get`/`create`/`update`/`delete` enforces `isValidId()`, and every string field enforces explicit `.size()` boundaries matching `firebase-blueprint.json`.
+2. **Tiered RBAC & Granular Permissions**:
+   - `isBootstrappedSuperAdmin()` requires `request.auth != null && request.auth.token.email_verified == true && request.auth.token.email.lower() == 'habiibiimohamed@gmail.com'`.
+   - `isSuperAdmin()` grants unrestricted access to the bootstrapped super admin OR any verified user with an active `/admins/{uid}` document where `role in ['super_admin', 'admin']`.
+   - `hasPermission(perm)` checks `isSuperAdmin()` OR an active `/admins/{uid}` document containing `perm` in its validated `permissions` list.
+   - `status == 'suspended'` on `/admins/{uid}` **immediately revokes** all staff and admin privileges synchronously.
+   - **`edit_basic_data` Scope**: Allows editing basic institutional metadata (`settings/site` non-security copy/contacts, `programs`, `teachers`, `achievements`, `gallery`, `faqs`) and basic non-privilege user profile fields (`displayName`, `phone`, `age`, `courseInterest`, `updatedAt`) — strictly forbidden from changing `role`, `permissions`, `status`, `uid`, `email`, or deleting records.
+3. **Self-Registration Guard**: Users creating `/user_profiles/{uid}` can ONLY set `role in ['student', 'parent']`, cannot supply `permissions`, and cannot set `status: 'suspended'`. Self-updates are locked to `['displayName', 'phone', 'age', 'courseInterest', 'updatedAt']` with `role == existing().role`.
+4. **Immutable RBAC Audit Log**: `/role_audit_logs/{logId}` is strictly append-only (`create` by `isSuperAdmin()` with `actorUid == request.auth.uid` and `createdAt == request.time`; `update` and `delete` always denied).
+5. **PII Isolation (Split Collection)**:
+   - `/admissions/{applicationId}` is readable/updatable only by `hasPermission('manage_admissions')` (and deletable by `isSuperAdmin()`).
+   - `/admission_status/{lookupKey}` stores zero PII, keyed by 64-char hex SHA-256 hash; public `list` is forbidden.
+   - `/contact_messages/{messageId}` is readable/reviewable only by `hasPermission('manage_messages')`.
+6. **Draft Isolation on News**: Public `get`/`list` restricted to `status == 'published'`; drafts require `hasPermission('manage_cms')`.
+7. **ID & Size Hardening**: Every single-doc rule checks `isValidId()` and strict string/list size bounds matching `firebase-blueprint.json`.
 
 ## 2. The "Dirty Dozen" Attack Payloads
-1. **Shadow Field Injection on Admission**: Creating `/admissions/MQ-2026-ABC123` with extra field `isAdmin: true` -> DENIED (`hasOnly`).
-2. **Status Shortcutting on Admission**: Creating `/admissions/MQ-2026-ABC123` with `status: 'approved'` -> DENIED (`status == 'pending'`).
-3. **Orphan Admission Creation**: Creating `/admissions/MQ-2026-ABC123` without its matching `/admission_status/{lookupKey}` in the same batch -> DENIED (`existsAfter`).
-4. **Public Read/List of Admissions PII**: Unauthenticated or non-admin `get`/`list` on `/admissions` -> DENIED (`isAdmin()`).
-5. **Enumeration of Admission Status**: Public `list` on `/admission_status` -> DENIED (`isAdmin()`).
-6. **Unverified Admin Email Spoof**: Signed-in user with `email: 'habiibiimohamed@gmail.com'` and `email_verified: false` attempting to update `/settings/site` -> DENIED (`email_verified == true`).
-7. **Draft News Leak**: Public `get` or `list` returning `/news/draft-1` where `status == 'draft'` -> DENIED (`resource.data.status == 'published'`).
-8. **Invalid URL Scheme (XSS)**: Admin writing `downloadUrl: 'javascript:alert(1)'` to `/library/lib-1` -> DENIED (`isSafeUrl`).
-9. **Oversized Document ID Poisoning**: Creating `/contact_messages/` with a 500-char ID -> DENIED (`isValidId`).
-10. **Forged Timestamp**: Creating `/contact_messages/msg-1` with client-supplied past timestamp -> DENIED (`createdAt == request.time`).
-11. **Cross-User Progress Tampering**: Learner A writing `/users/learnerB/progress/tj-1` -> DENIED (`request.auth.uid == userId`).
-12. **Self-Assigned Admin Role**: Non-admin creating `/admins/{uid}` with `role: 'admin'` -> DENIED (`isAdmin()`).
+1. **Shadow Field Injection on Admission**: Extra `isAdmin: true` field -> DENIED (`hasOnly`).
+2. **Status Shortcutting on Admission**: Creating with `status: 'approved'` -> DENIED (`status == 'pending'`).
+3. **Orphan Admission Creation**: Missing `/admission_status/{lookupKey}` in batch -> DENIED (`existsAfter`).
+4. **Public PII Read**: Unauthenticated or non-privileged `get`/`list` on `/admissions` -> DENIED (`hasPermission('manage_admissions')`).
+5. **Admission Status Enumeration**: Public `list` on `/admission_status` -> DENIED.
+6. **Unverified Admin Email Spoof**: Matching admin email with `email_verified: false` -> DENIED.
+7. **Self-Assigned Staff Role or Permissions**: Self-creating `/user_profiles/{uid}` with `role: 'super_admin'` or `permissions: ['manage_roles']` -> DENIED.
+8. **Privilege Escalation via Basic Edit**: Staff with `edit_basic_data` updating `/user_profiles/{uid}` to change `role`, `permissions`, or `status` -> DENIED (`affectedKeys().hasOnly(...)`).
+9. **Suspended Staff Access**: `/admins/{uid}` with `status: 'suspended'` attempting CMS/admissions writes -> DENIED (`isActiveAdminDoc`).
+10. **Invalid Permission Injection**: Writing `permissions: ['root_shell']` to `/admins/{uid}` -> DENIED (`permissions.hasOnly([...])`).
+11. **Tampering with Audit Logs**: Updating or deleting `/role_audit_logs/{logId}` -> DENIED (`allow update, delete: if false`).
+12. **Cross-User Progress Tampering**: Learner A writing `/users/learnerB/progress/tj-1` -> DENIED.

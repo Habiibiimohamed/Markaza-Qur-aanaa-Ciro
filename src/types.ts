@@ -282,19 +282,84 @@ export interface LearnerProgress {
   quizScore?: number;
 }
 
-export type UserRole = 'admin' | 'teacher' | 'student' | 'parent';
+export type UserRole =
+  | 'super_admin'
+  | 'admin'
+  | 'editor'
+  | 'registrar'
+  | 'accountant'
+  | 'board_member'
+  | 'teacher'
+  | 'student'
+  | 'parent';
+
+export type PermissionKey =
+  | 'view_dashboard'
+  | 'edit_basic_data'
+  | 'manage_roles'
+  | 'manage_settings'
+  | 'manage_cms'
+  | 'manage_courses'
+  | 'manage_media'
+  | 'manage_teachers'
+  | 'manage_students'
+  | 'manage_admissions'
+  | 'manage_messages'
+  | 'manage_finance'
+  | 'manage_id_cards'
+  | 'manage_board'
+  | 'view_analytics'
+  | 'view_reports';
+
+export type AccountStatus = 'active' | 'suspended';
 
 export interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
   role: UserRole;
+  permissions?: PermissionKey[];
   phone?: string;
   age?: string;
   courseInterest?: string;
-  status?: 'active' | 'suspended';
+  status?: AccountStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface AdminGrantRecord {
+  uid: string;
+  email: string;
+  displayName?: string;
+  role: UserRole;
+  permissions: PermissionKey[];
+  status: AccountStatus;
+  updatedAt?: unknown;
+}
+
+export interface RoleDefinition {
+  id: UserRole;
+  labelEn: string;
+  labelOm: string;
+  descriptionEn: string;
+  descriptionOm: string;
+  permissions: PermissionKey[];
+  isStaff: boolean;
+  isSystem?: boolean;
+  updatedAt?: unknown;
+}
+
+export interface RoleAuditLog {
+  id: string;
+  actorUid: string;
+  actorEmail: string;
+  targetUid: string;
+  targetEmail: string;
+  action: 'role_updated' | 'permissions_updated' | 'status_updated' | 'role_template_updated' | 'grant_removed';
+  previousRole?: string;
+  newRole?: string;
+  summary: string;
+  createdAt?: unknown;
 }
 
 export type AdminSection =
@@ -303,6 +368,7 @@ export type AdminSection =
   | 'live-sessions'
   | 'teachers'
   | 'students'
+  | 'analytics'
   | 'videos'
   | 'books'
   | 'recordings'
@@ -314,6 +380,7 @@ export type AdminSection =
   | 'id-cards'
   | 'board'
   | 'reports'
+  | 'roles'
   | 'settings';
 
 export type LiveSessionStatus = 'scheduled' | 'live' | 'completed';

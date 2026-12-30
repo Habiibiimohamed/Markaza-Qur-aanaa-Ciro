@@ -61,6 +61,17 @@ const DailyQuranQuiz = lazy(() =>
 const QuranAudioWidget = lazy(() =>
   import('./QuranAudioWidget').then((m) => ({ default: m.QuranAudioWidget }))
 );
+const StudentPerformanceAnalytics = lazy(() =>
+  import('./analytics/StudentPerformanceAnalytics').then((m) => ({
+    default: m.StudentPerformanceAnalytics,
+  }))
+);
+const CertificateGenerator = lazy(() =>
+  import('./CertificateGenerator').then((m) => ({ default: m.CertificateGenerator }))
+);
+const RecitationPlaylistManager = lazy(() =>
+  import('./RecitationPlaylistManager').then((m) => ({ default: m.RecitationPlaylistManager }))
+);
 
 const ToolFallback: React.FC = () => (
   <div className="p-12 rounded-2xl border border-slate-200 bg-[#F2F5F9] text-center text-sm text-slate-600">
@@ -76,7 +87,7 @@ export const ELearningPage: React.FC<{
 }> = ({ lang, courses, user, navigate }) => {
   const [activeCourseId, setActiveCourseId] = useState<string>(courses[0]?.id || 'course-tajweed-101');
   const [activeLessonId, setActiveLessonId] = useState<string>('tj-1');
-  const [studioTab, setStudioTab] = useState<'lessons' | 'daily-quiz' | 'live' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
+  const [studioTab, setStudioTab] = useState<'lessons' | 'daily-quiz' | 'playlists' | 'analytics' | 'certificates' | 'live' | 'audio' | 'exams' | 'recorder' | 'mushaf'>('lessons');
   const [progress, setProgress] = useState<Record<string, LearnerProgress>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState<number | null>(null);
@@ -197,6 +208,9 @@ export const ELearningPage: React.FC<{
             [
               { id: 'lessons', om: 'Koorsiiwwan', en: 'Courses & Lessons' },
               { id: 'daily-quiz', om: 'Qormaata Guyyaa', en: 'Daily Quran Quiz' },
+              { id: 'playlists', om: 'Tarree Hifzii', en: 'Memorization Playlists' },
+              { id: 'analytics', om: 'Xiinxala Hifzii', en: 'Performance Analytics' },
+              { id: 'certificates', om: 'Waraqaa Ragaa PDF', en: 'Certificates (PDF)' },
               { id: 'live', om: 'Barnoota Kallattii', en: 'Live Sessions' },
               { id: 'audio', om: 'Sagalee Qur’aanaa', en: 'Quran Audio Player' },
               { id: 'exams', om: 'Qormaata & Anti-Phish', en: 'Quiz & Exam Runner' },
@@ -235,6 +249,38 @@ export const ELearningPage: React.FC<{
                   },
                 }));
               }}
+            />
+          </Suspense>
+        )}
+
+        {studioTab === 'playlists' && (
+          <Suspense fallback={<ToolFallback />}>
+            <RecitationPlaylistManager lang={lang} />
+          </Suspense>
+        )}
+
+        {studioTab === 'analytics' && (
+          <Suspense fallback={<ToolFallback />}>
+            <StudentPerformanceAnalytics
+              lang={lang}
+              mode="student"
+              studentId={user?.uid || 'guest'}
+              studentName={user?.displayName || undefined}
+              progress={progress}
+            />
+          </Suspense>
+        )}
+
+        {studioTab === 'certificates' && (
+          <Suspense fallback={<ToolFallback />}>
+            <CertificateGenerator
+              lang={lang}
+              studentUid={user?.uid || 'student-portal'}
+              defaultStudentName={user?.displayName || 'Student'}
+              courses={courses}
+              progress={progress}
+              navigate={navigate}
+              defaultKind="hifz"
             />
           </Suspense>
         )}

@@ -26,6 +26,17 @@ const HonorRollSection = lazy(() =>
 const DailyQuranQuiz = lazy(() =>
   import('../DailyQuranQuiz').then((m) => ({ default: m.DailyQuranQuiz }))
 );
+const StudentPerformanceAnalytics = lazy(() =>
+  import('../analytics/StudentPerformanceAnalytics').then((m) => ({
+    default: m.StudentPerformanceAnalytics,
+  }))
+);
+const DailyHifzTracker = lazy(() =>
+  import('./DailyHifzTracker').then((m) => ({ default: m.DailyHifzTracker }))
+);
+const RecitationPlaylistManager = lazy(() =>
+  import('../RecitationPlaylistManager').then((m) => ({ default: m.RecitationPlaylistManager }))
+);
 
 interface RolePortalsProps {
   initialRole: UserRole;
@@ -227,6 +238,28 @@ export const RolePortals: React.FC<RolePortalsProps> = ({
           </div>
           <Suspense
             fallback={
+              <div className="h-[260px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Hordoffii Hifzii fe’aa jira...' : 'Loading daily Hifz tracker...'}</span>
+              </div>
+            }
+          >
+            <DailyHifzTracker lang={lang} studentId={studentId} />
+          </Suspense>
+
+          <Suspense
+            fallback={
+              <div className="h-[280px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Tarree qira’ataa fe’aa jira...' : 'Loading recitation playlists...'}</span>
+              </div>
+            }
+          >
+            <RecitationPlaylistManager lang={lang} />
+          </Suspense>
+
+          <Suspense
+            fallback={
               <div className="h-[280px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
                 <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
                 <span>{lang === 'om' ? 'Chaartii fe’aa jira...' : 'Loading progress chart...'}</span>
@@ -245,6 +278,23 @@ export const RolePortals: React.FC<RolePortalsProps> = ({
             }
           >
             <DailyQuranQuiz lang={lang} studentKey={studentId} compact />
+          </Suspense>
+
+          <Suspense
+            fallback={
+              <div className="h-[320px] rounded-2xl border border-slate-200 bg-[#F2F5F9]/60 flex items-center justify-center gap-2 text-xs text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B2545]" />
+                <span>{lang === 'om' ? 'Xiinxala Hifzii fe’aa jira...' : 'Loading analytics dashboard...'}</span>
+              </div>
+            }
+          >
+            <StudentPerformanceAnalytics
+              lang={lang}
+              mode="student"
+              studentId={studentId}
+              studentName={displayName}
+              progress={progress}
+            />
           </Suspense>
 
           <Suspense

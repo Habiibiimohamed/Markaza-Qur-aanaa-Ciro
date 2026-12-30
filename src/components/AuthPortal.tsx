@@ -34,6 +34,13 @@ import {
 } from '../types';
 import { auth, googleProvider } from '../lib/firebase';
 import { fetchOrCreateUserProfile, fetchUserProgress } from '../lib/portalService';
+import { updateBasicUserProfile } from '../lib/rbacService';
+import {
+  ALL_PERMISSIONS,
+  getEffectivePermissions,
+  getRoleMeta,
+  isStaffRole,
+} from '../data/rbac';
 import { PageBanner } from './Layout';
 import { WorkspacePanel } from './WorkspacePanel';
 import { CertificateGenerator } from './CertificateGenerator';
@@ -55,8 +62,13 @@ interface AuthPortalProps {
 }
 
 const ROLE_LABELS: Record<UserRole, { om: string; en: string }> = {
+  super_admin: { om: 'Bulchaa Olaanaa (Super Admin)', en: 'Super Administrator' },
   admin: { om: 'Bulchaa (Admin)', en: 'Administrator' },
-  teacher: { om: 'Barsiisaa (Teacher)', en: 'Teacher' },
+  editor: { om: 'Gulaalaa Qabiyyee (Editor)', en: 'Content Editor' },
+  registrar: { om: 'Galmeessaa (Registrar)', en: 'Admissions Registrar' },
+  accountant: { om: 'Abbaa Faayinaansii', en: 'Finance Officer' },
+  board_member: { om: 'Miseensa Boordii', en: 'Board Member' },
+  teacher: { om: 'Barsiisaa / Ustaaza', en: 'Teacher / Ustaaz' },
   student: { om: 'Barataa (Student)', en: 'Student' },
   parent: { om: 'Maatii / Waardiyyaa', en: 'Parent / Guardian' },
 };
@@ -109,6 +121,59 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   const [progress, setProgress] = useState<Record<string, LearnerProgress>>({});
   const [showRegShell, setShowRegShell] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [editingBasic, setEditingBasic] = useState(false);
+  const [basicName, setBasicName] = useState('');
+  const [basicPhone, setBasicPhone] = useState('');
+  const [basicAge, setBasicAge] = useState('');
+  const [basicInterest, setBasicInterest] = useState('');
+
+  useEffect(() => {
+    if (userProfile) {
+      setBasicName(userProfile.displayName || '');
+      setBasicPhone(userProfile.phone || '');
+      setBasicAge(userProfile.age || '');
+      setBasicInterest(userProfile.courseInterest || '');
+    }
+  }, [userProfile]);
+
+  const handleSaveBasicProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !basicName.trim()) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await updateBasicUserProfile(user.uid, {
+        displayName: basicName.trim(),
+        phone: basicPhone.trim(),
+        age: basicAge.trim(),
+        courseInterest: basicInterest.trim(),
+      });
+      if (userProfile) {
+        onProfileChange({
+          ...userProfile,
+          displayName: basicName.trim(),
+          phone: basicPhone.trim(),
+          age: basicAge.trim(),
+          courseInterest: basicInterest.trim(),
+        });
+      }
+      setEditingBasic(false);
+      setMessage(
+        lang === 'om'
+          ? 'Odeeffannoon bu’uuraa keessan milkaa’inaan haaromfameera.'
+          : 'Your basic profile information has been updated.'
+      );
+    } catch {
+      setError(
+        lang === 'om'
+          ? 'Odeeffannoo haaromsuun hin milkoofne.'
+          : 'Failed to update basic profile information.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!user || !user.emailVerified) {
@@ -248,7 +313,12 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   // Signed-in Role Workspace
   if (user) {
     const role: UserRole = userProfile?.role || 'student';
-    const roleLabel = ROLE_LABELS[role];
+    const roleLabel = ROLE_LABELS[role] || getRoleMeta(role);
+    const isStaff = isStaffRole(role) && userProfile?.status !== 'suspended';
+    const effectivePerms =
+      userProfile?.status === 'suspended'
+        ? []
+        : getEffectivePermissions(role, userProfile?.permissions);
 
     return (
       <div>
@@ -316,16 +386,23 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {role === 'admin' && (
+              {isStaff && (
                 <button
                   type="button"
                   onClick={() => navigate('admin')}
                   className="px-5 py-2.5 rounded-lg bg-[#0B2545] text-white text-sm font-semibold hover:bg-[#071A33] inline-flex items-center gap-2 min-h-[44px] whitespace-nowrap cursor-pointer"
                 >
                   <Shield className="w-4 h-4 text-[#E5C97B]" />
-                  <span>{lang === 'om' ? 'Dashboard Bulchiinsaa' : 'Open Admin CMS'}</span>
+                  <span>{lang === 'om' ? 'Dashboard Bulchiinsaa' : 'Open Staff Console'}</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setEditingBasic((v) => !v)}
+                className="px-4 py-2.5 rounded-lg border border-[#C8A44D]/60 bg-[#F8F2E2]/60 text-sm font-semibold text-[#0B2545] hover:bg-[#F8F2E2] inline-flex items-center gap-2 min-h-[44px] whitespace-nowrap cursor-pointer"
+              >
+                <span>{lang === 'om' ? 'Odeeffannoo Bu’uuraa Gulaali' : 'Edit Basic Profile'}</span>
+              </button>
               <button
                 type="button"
                 onClick={async () => {
@@ -340,24 +417,120 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
             </div>
           </div>
 
-          {/* Role-Specific Workspace */}
-          {role === 'admin' && (
-            <div className="bg-[#0B2545] text-white rounded-2xl p-6 sm:p-8 border border-[#C8A44D]/35 space-y-4">
-              <div className="flex items-center gap-2 text-[#E5C97B] text-sm font-semibold">
-                <Shield className="w-4 h-4" />
-                <span>{lang === 'om' ? 'Aangoo Bulchaa' : 'Administrator Access'}</span>
-              </div>
-              <p className="text-sm text-blue-100/90 leading-relaxed max-w-2xl">
+          {userProfile?.status === 'suspended' && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
                 {lang === 'om'
-                  ? 'Iyyannoo galmee mirkaneessuu fi kaardii ID PDF buusuu, odeeffannoo wiirtuu jijjiiruu, oduu fi sagantaalee bulchuu, akkasumas gahee fayyadamtootaa (Admin, Teacher, Student, Parent) sirreessuu dandeessu.'
-                  : 'Approve admissions with automated Student ID PDF generation, update site settings, manage programs, teachers, news, FAQs, messages, and assign user roles (Admin, Teacher, Student, Parent).'}
-              </p>
+                  ? 'Akkaawuntiin keessan bulchiinsaan yeroodhaaf dhaabameera. Hayyamni hojjettootaa hundi cufameera.'
+                  : 'Your account is currently suspended by an administrator. Staff and editing permissions are temporarily revoked.'}
+              </span>
+            </div>
+          )}
+
+          {editingBasic && (
+            <form
+              onSubmit={handleSaveBasicProfile}
+              className="bg-white border border-[#C8A44D]/50 rounded-2xl p-6 space-y-4"
+            >
+              <h3 className="text-base font-bold text-[#0B2545]">
+                {lang === 'om' ? 'Odeeffannoo Bu’uuraa Koo Gulaali' : 'Edit My Basic Profile Data'}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">{lang === 'om' ? 'Maqaa Guutuu' : 'Full Name'}</span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={basicName}
+                    onChange={(e) => setBasicName(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </label>
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">{lang === 'om' ? 'Lakkoofsa Bilbilaa' : 'Phone Number'}</span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={basicPhone}
+                    onChange={(e) => setBasicPhone(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </label>
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">{lang === 'om' ? 'Umurii' : 'Age'}</span>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    value={basicAge}
+                    onChange={(e) => setBasicAge(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </label>
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">{lang === 'om' ? 'Fedhii Koorsii' : 'Course Interest'}</span>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={basicInterest}
+                    onChange={(e) => setBasicInterest(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingBasic(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+                >
+                  {lang === 'om' ? 'Haqi' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#0B2545] rounded-lg hover:bg-[#071A33] disabled:opacity-50 cursor-pointer"
+                >
+                  {lang === 'om' ? 'Olkaa’i' : 'Save Basic Data'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Role-Specific Workspace */}
+          {isStaff && (
+            <div className="bg-[#0B2545] text-white rounded-2xl p-6 sm:p-8 border border-[#C8A44D]/35 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[#E5C97B] text-sm font-semibold">
+                  <Shield className="w-4 h-4" />
+                  <span>{lang === 'om' ? `${roleLabel.om} — Hayyama Hojjettootaa` : `${roleLabel.en} Access`}</span>
+                </div>
+                <span className="text-xs text-blue-200">
+                  {effectivePerms.length}/{ALL_PERMISSIONS.length}{' '}
+                  {lang === 'om' ? 'hayyama qaba' : 'permissions granted'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {effectivePerms.map((pKey) => {
+                  const meta = ALL_PERMISSIONS.find((m) => m.key === pKey);
+                  if (!meta) return null;
+                  return (
+                    <span
+                      key={pKey}
+                      className="px-2 py-0.5 rounded bg-white/10 border border-white/15 text-[11px] font-medium text-blue-50"
+                    >
+                      {lang === 'om' ? meta.labelOm : meta.labelEn}
+                    </span>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => navigate('admin')}
                 className="px-5 py-2.5 rounded-lg bg-[#C8A44D] text-[#071A33] text-sm font-semibold hover:bg-[#d6b662] inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>{lang === 'om' ? 'Gara Admin CMS Deemi' : 'Go to Admin CMS'}</span>
+                <span>{lang === 'om' ? 'Gara Koonsolii Bulchiinsaa Deemi' : 'Open Staff Console'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

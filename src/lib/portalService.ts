@@ -45,7 +45,8 @@ import {
   UserRole,
 } from '../types';
 import { computeAdmissionLookupKey, generateApplicationNumber } from './crypto';
-import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
+import { ALL_PERMISSION_KEYS, getEffectivePermissions, isStaffRole } from '../data/rbac';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
 
 function formatDateIso(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -349,33 +350,48 @@ async function fetchAdminDashboardSnapshot() {
     faqsSnap,
     settingsSnap,
   ] = await Promise.all([
-    getDocs(query(collection(db, 'admissions'), limit(100))),
-    getDocs(query(collection(db, 'news'), limit(50))),
-    getDocs(query(collection(db, 'contact_messages'), limit(100))),
-    getDocs(query(collection(db, 'programs'), orderBy('orderIndex', 'asc'), limit(30))),
-    getDocs(query(collection(db, 'teachers'), orderBy('orderIndex', 'asc'), limit(30))),
-    getDocs(query(collection(db, 'achievements'), limit(30))),
-    getDocs(query(collection(db, 'faqs'), orderBy('orderIndex', 'asc'), limit(40))),
-    getDoc(doc(db, 'settings', 'site')),
+    getDocs(query(collection(db, 'admissions'), limit(100))).catch(() => null),
+    getDocs(query(collection(db, 'news'), limit(50))).catch(() => null),
+    getDocs(query(collection(db, 'contact_messages'), limit(100))).catch(() => null),
+    getDocs(query(collection(db, 'programs'), orderBy('orderIndex', 'asc'), limit(30))).catch(() => null),
+    getDocs(query(collection(db, 'teachers'), orderBy('orderIndex', 'asc'), limit(30))).catch(() => null),
+    getDocs(query(collection(db, 'achievements'), limit(30))).catch(() => null),
+    getDocs(query(collection(db, 'faqs'), orderBy('orderIndex', 'asc'), limit(40))).catch(() => null),
+    getDoc(doc(db, 'settings', 'site')).catch(() => null),
   ]);
 
   return {
-    admissions: admissionsSnap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<AdmissionApplication, 'id'>) }))
-      .sort((a, b) => b.submittedDateLabel.localeCompare(a.submittedDateLabel)),
-    news: newsSnap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, 'id'>) }))
-      .sort((a, b) => b.publicationDate.localeCompare(a.publicationDate)),
-    messages: messagesSnap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<ContactMessage, 'id'>) }))
-      .sort((a, b) => b.submittedDateLabel.localeCompare(a.submittedDateLabel)),
-    programs: programsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProgramItem, 'id'>) })),
-    teachers: teachersSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherItem, 'id'>) })),
-    achievements: achievementsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementItem, 'id'>) })),
-    faqs: faqsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FaqItem, 'id'>) })),
-    settings: settingsSnap.exists()
-      ? ({ ...DEFAULT_SETTINGS, ...settingsSnap.data(), id: 'site' } as SiteSettings)
-      : DEFAULT_SETTINGS,
+    admissions: admissionsSnap
+      ? admissionsSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<AdmissionApplication, 'id'>) }))
+          .sort((a, b) => b.submittedDateLabel.localeCompare(a.submittedDateLabel))
+      : [],
+    news: newsSnap
+      ? newsSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, 'id'>) }))
+          .sort((a, b) => b.publicationDate.localeCompare(a.publicationDate))
+      : [],
+    messages: messagesSnap
+      ? messagesSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<ContactMessage, 'id'>) }))
+          .sort((a, b) => b.submittedDateLabel.localeCompare(a.submittedDateLabel))
+      : [],
+    programs: programsSnap
+      ? programsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProgramItem, 'id'>) }))
+      : [],
+    teachers: teachersSnap
+      ? teachersSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherItem, 'id'>) }))
+      : [],
+    achievements: achievementsSnap
+      ? achievementsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementItem, 'id'>) }))
+      : [],
+    faqs: faqsSnap
+      ? faqsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FaqItem, 'id'>) }))
+      : [],
+    settings:
+      settingsSnap && settingsSnap.exists()
+        ? ({ ...DEFAULT_SETTINGS, ...settingsSnap.data(), id: 'site' } as SiteSettings)
+        : DEFAULT_SETTINGS,
   };
 }
 
@@ -579,14 +595,22 @@ export async function fetchOrCreateUserProfile(
 
   if (snap.exists()) {
     const existing = snap.data() as UserProfile;
+    const effectiveRole: UserRole = isBootstrappedAdmin ? 'super_admin' : existing.role;
+    const effectivePerms = isBootstrappedAdmin
+      ? [...ALL_PERMISSION_KEYS]
+      : existing.status === 'suspended'
+        ? []
+        : getEffectivePermissions(effectiveRole, existing.permissions);
     return {
       ...existing,
       uid: user.uid,
-      role: isBootstrappedAdmin ? 'admin' : existing.role,
+      role: effectiveRole,
+      permissions: effectivePerms,
+      status: isBootstrappedAdmin ? 'active' : existing.status || 'active',
     };
   }
 
-  const safeRole: UserRole = isBootstrappedAdmin ? 'admin' : preferredRole;
+  const safeRole: UserRole = isBootstrappedAdmin ? 'super_admin' : preferredRole;
   const email = (user.email || `${user.uid}@unknown.local`).slice(0, 160);
   const displayName = (
     customDisplayName?.trim() ||
@@ -595,14 +619,18 @@ export async function fetchOrCreateUserProfile(
     'Member'
   ).slice(0, 120);
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     uid: user.uid,
     email,
     displayName,
     role: safeRole,
+    status: 'active',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+  if (isBootstrappedAdmin) {
+    payload.permissions = [...ALL_PERMISSION_KEYS];
+  }
 
   try {
     await setDoc(ref, payload);
@@ -615,6 +643,8 @@ export async function fetchOrCreateUserProfile(
     email,
     displayName,
     role: safeRole,
+    permissions: isBootstrappedAdmin ? [...ALL_PERMISSION_KEYS] : [],
+    status: 'active',
   };
 }
 
@@ -631,19 +661,47 @@ export async function adminUpdateUserRole(
   profile: UserProfile,
   newRole: UserRole
 ): Promise<void> {
+  if (
+    profile.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
+    newRole !== 'super_admin'
+  ) {
+    throw new Error('The primary bootstrapped Super Administrator cannot be demoted.');
+  }
+
+  const perms = isStaffRole(newRole) ? getEffectivePermissions(newRole) : [];
   const batch = writeBatch(db);
   batch.update(doc(db, 'user_profiles', profile.uid), {
     role: newRole,
+    permissions: perms,
+    status: profile.status || 'active',
     updatedAt: serverTimestamp(),
   });
-  if (newRole === 'admin') {
+  if (isStaffRole(newRole)) {
     batch.set(doc(db, 'admins', profile.uid), {
-      email: profile.email,
-      role: 'admin',
+      uid: profile.uid.slice(0, 128),
+      email: profile.email.slice(0, 160),
+      displayName: (profile.displayName || profile.email.split('@')[0] || 'Staff').slice(0, 120),
+      role: newRole,
+      permissions: perms,
+      status: profile.status || 'active',
+      updatedAt: serverTimestamp(),
     });
   } else {
     batch.delete(doc(db, 'admins', profile.uid));
   }
+  const logId = cleanDocId('rbac');
+  batch.set(doc(db, 'role_audit_logs', logId), {
+    id: logId,
+    actorUid: (auth.currentUser?.uid || 'system').slice(0, 128),
+    actorEmail: (auth.currentUser?.email || BOOTSTRAPPED_ADMIN_EMAIL).slice(0, 160),
+    targetUid: profile.uid.slice(0, 128),
+    targetEmail: profile.email.slice(0, 160),
+    action: 'role_updated',
+    previousRole: profile.role,
+    newRole,
+    summary: `Changed ${profile.displayName}'s role from ${profile.role} to ${newRole}.`.slice(0, 400),
+    createdAt: serverTimestamp(),
+  });
   try {
     await batch.commit();
   } catch (error) {

@@ -42,29 +42,87 @@ import {
   PrivacyPage,
 } from './components/LearningAndInfoPages';
 
-const AdminDashboard = lazy(() =>
-  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+function isDynamicImportError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('ChunkLoadError')
+  );
+}
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+  cacheKey: string
+) {
+  return lazy(async () => {
+    try {
+      const mod = await loader();
+      try {
+        sessionStorage.removeItem(`markaza_chunk_reload_${cacheKey}`);
+      } catch {
+        // ignore storage errors
+      }
+      return mod;
+    } catch (firstErr) {
+      if (!isDynamicImportError(firstErr)) throw firstErr;
+      // Retry once after a short delay for transient dev-proxy hiccups
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+      try {
+        return await loader();
+      } catch (secondErr) {
+        if (isDynamicImportError(secondErr)) {
+          try {
+            const flag = `markaza_chunk_reload_${cacheKey}`;
+            const last = Number(sessionStorage.getItem(flag) || '0');
+            if (!last || Date.now() - last > 15000) {
+              sessionStorage.setItem(flag, String(Date.now()));
+              window.location.reload();
+              return new Promise<{ default: T }>(() => {});
+            }
+          } catch {
+            // ignore storage errors
+          }
+        }
+        throw secondErr;
+      }
+    }
+  });
+}
+
+const AdminDashboard = lazyWithRetry(
+  () => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
+  'admin-dashboard'
 );
-const AuthPortal = lazy(() =>
-  import('./components/AuthPortal').then((m) => ({ default: m.AuthPortal }))
+const AuthPortal = lazyWithRetry(
+  () => import('./components/AuthPortal').then((m) => ({ default: m.AuthPortal })),
+  'auth-portal'
 );
-const MushafReader = lazy(() =>
-  import('./components/MushafReader').then((m) => ({ default: m.MushafReader }))
+const MushafReader = lazyWithRetry(
+  () => import('./components/MushafReader').then((m) => ({ default: m.MushafReader })),
+  'mushaf-reader'
 );
-const MultiTenantRegistrationShell = lazy(() =>
-  import('./components/shared/MultiTenantRegistrationShell').then((m) => ({
-    default: m.MultiTenantRegistrationShell,
-  }))
+const MultiTenantRegistrationShell = lazyWithRetry(
+  () =>
+    import('./components/shared/MultiTenantRegistrationShell').then((m) => ({
+      default: m.MultiTenantRegistrationShell,
+    })),
+  'registration-shell'
 );
-const LiveSessionStudio = lazy(() =>
-  import('./components/LiveSessionStudio').then((m) => ({
-    default: m.LiveSessionStudio,
-  }))
+const LiveSessionStudio = lazyWithRetry(
+  () =>
+    import('./components/LiveSessionStudio').then((m) => ({
+      default: m.LiveSessionStudio,
+    })),
+  'live-session-studio'
 );
-const BoardManagementModule = lazy(() =>
-  import('./components/admin/BoardManagementModule').then((m) => ({
-    default: m.BoardManagementModule,
-  }))
+const BoardManagementModule = lazyWithRetry(
+  () =>
+    import('./components/admin/BoardManagementModule').then((m) => ({
+      default: m.BoardManagementModule,
+    })),
+  'board-management'
 );
 
 const RouteLoadingFallback: React.FC<{ lang?: Language }> = ({ lang = 'om' }) => (

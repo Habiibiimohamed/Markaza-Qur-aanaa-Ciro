@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { signInWithPopup, signOut, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
 import {
+  BarChart3,
   BookOpen,
   Briefcase,
   Building2,
@@ -43,7 +43,7 @@ import {
   UserProfile,
 } from '../types';
 import { DEFAULT_SETTINGS } from '../data/defaults';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, db, googleProvider } from '../lib/firebase';
+import { auth, googleProvider } from '../lib/firebase';
 import {
   adminLoadDashboardData,
   adminLoadUserProfiles,
@@ -55,6 +55,12 @@ import {
   DEFAULT_HOMEPAGE_CMS,
   loadAdminConsoleExtendedData,
 } from '../lib/adminConsoleService';
+import { fetchCurrentStaffAccess, ResolvedStaffAccess } from '../lib/rbacService';
+import {
+  canAccessSection,
+  getRoleMeta,
+  hasEffectivePermission,
+} from '../data/rbac';
 import { InlineNotice, ModalDialog } from './admin/AdminShared';
 import { CoursesModule, StudentsModule, TeachersModule } from './admin/AdminAcademicModules';
 import {
@@ -112,6 +118,16 @@ const BoardManagementModule = lazy(() =>
 const AdminReportsModule = lazy(() =>
   import('./admin/AdminReportsModule').then((m) => ({ default: m.AdminReportsModule }))
 );
+const StudentPerformanceAnalytics = lazy(() =>
+  import('./analytics/StudentPerformanceAnalytics').then((m) => ({
+    default: m.StudentPerformanceAnalytics,
+  }))
+);
+const RolesPermissionsModule = lazy(() =>
+  import('./admin/RolesPermissionsModule').then((m) => ({
+    default: m.RolesPermissionsModule,
+  }))
+);
 
 const AdminPanelFallback: React.FC = () => (
   <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-slate-600">
@@ -136,6 +152,7 @@ const SIDEBAR_ITEMS: { id: AdminSection; label: string; labelOm: string; icon: R
   { id: 'live-sessions', label: 'Live Sessions', labelOm: 'Barnoota Live', icon: <Radio className="w-4 h-4 shrink-0" /> },
   { id: 'teachers', label: 'Teachers', labelOm: 'Barsiisota', icon: <Users className="w-4 h-4 shrink-0" /> },
   { id: 'students', label: 'Students', labelOm: 'Barattoota', icon: <GraduationCap className="w-4 h-4 shrink-0" /> },
+  { id: 'analytics', label: 'Analytics', labelOm: 'Xiinxala Barattootaa', icon: <BarChart3 className="w-4 h-4 shrink-0" /> },
   { id: 'finance', label: 'Finance & Fees', labelOm: 'Faayinaansii & Kaffaltii', icon: <Wallet className="w-4 h-4 shrink-0" /> },
   { id: 'id-cards', label: 'ID Cards', labelOm: 'Kaardii ID', icon: <CreditCard className="w-4 h-4 shrink-0" /> },
   { id: 'board', label: 'Board & Mgmt', labelOm: 'Boordii & Bulchiinsa', icon: <Briefcase className="w-4 h-4 shrink-0" /> },
@@ -147,6 +164,7 @@ const SIDEBAR_ITEMS: { id: AdminSection; label: string; labelOm: string; icon: R
   { id: 'announcements', label: 'Announcements', labelOm: 'Beeksisoota', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
   { id: 'messages', label: 'Messages', labelOm: 'Ergaawwan', icon: <Mail className="w-4 h-4 shrink-0" /> },
   { id: 'admissions', label: 'Admissions', labelOm: 'Galmeewwan', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
+  { id: 'roles', label: 'Roles & Permissions', labelOm: 'Gahee & Hayyama', icon: <ShieldCheck className="w-4 h-4 shrink-0" /> },
   { id: 'settings', label: 'Settings', labelOm: 'Qindaa’ina', icon: <Settings className="w-4 h-4 shrink-0" /> },
 ];
 
@@ -182,7 +200,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedOrgId, setSelectedOrgId] = useState('all');
   const [selectedBranchId, setSelectedBranchId] = useState('all');
 
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [staffAccess, setStaffAccess] = useState<ResolvedStaffAccess>({
+    role: 'student',
+    permissions: [],
+    status: 'active',
+    isStaff: false,
+    isSuperAdmin: false,
+    isBootstrappedOwner: false,
+  });
+  const isAdmin = staffAccess.isStaff;
   const [checkingRole, setCheckingRole] = useState(false);
   const [authError, setAuthError] = useState('');
 
@@ -231,27 +257,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, []);
 
-  // Verify admin role
+  // Verify authoritative RBAC role, permissions & suspension status
   useEffect(() => {
     let active = true;
     const verify = async () => {
       if (!user) {
-        if (active) setIsAdmin(false);
+        if (active) {
+          setStaffAccess({
+            role: 'student',
+            permissions: [],
+            status: 'active',
+            isStaff: false,
+            isSuperAdmin: false,
+            isBootstrappedOwner: false,
+          });
+        }
         return;
       }
       setCheckingRole(true);
       try {
-        const isBootstrapped =
-          user.emailVerified &&
-          user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-        if (isBootstrapped) {
-          if (active) setIsAdmin(true);
-          return;
-        }
-        const snap = await getDoc(doc(db, 'admins', user.uid));
-        if (active) setIsAdmin(snap.exists());
+        const resolved = await fetchCurrentStaffAccess(user);
+        if (active) setStaffAccess(resolved);
       } catch {
-        if (active) setIsAdmin(false);
+        if (active) {
+          setStaffAccess({
+            role: 'student',
+            permissions: [],
+            status: 'active',
+            isStaff: false,
+            isSuperAdmin: false,
+            isBootstrappedOwner: false,
+          });
+        }
       } finally {
         if (active) setCheckingRole(false);
       }
@@ -363,9 +400,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="p-6 space-y-4">
             {user && !isAdmin ? (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800">
-                {isOm
-                  ? `Akkaawuntii ${user.email} aangoo bulchiinsaa hin qabu.`
-                  : <>Signed in as <strong>{user.email}</strong>, which does not have administrator privileges.</>}
+                {staffAccess.status === 'suspended' ? (
+                  isOm
+                    ? `Akkaawuntii ${user.email} bulchiinsaan yeroodhaaf dhaabameera.`
+                    : <>Account <strong>{user.email}</strong> is currently suspended by an administrator.</>
+                ) : isOm ? (
+                  `Akkaawuntii ${user.email} aangoo hojjettootaa / bulchiinsaa hin qabu.`
+                ) : (
+                  <>Signed in as <strong>{user.email}</strong>, which does not have staff or administrator permissions.</>
+                )}
               </div>
             ) : (
               <p className="text-sm text-slate-600 text-center">
@@ -409,6 +452,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     );
   }
 
+  const allowedSidebarItems = SIDEBAR_ITEMS.filter((item) => {
+    if (item.id === 'homepage' && hasEffectivePermission(staffAccess.role, staffAccess.permissions, 'edit_basic_data')) {
+      return true;
+    }
+    return canAccessSection(staffAccess.role, staffAccess.permissions, item.id);
+  });
+  const canViewActiveSection =
+    (section === 'homepage' && hasEffectivePermission(staffAccess.role, staffAccess.permissions, 'edit_basic_data')) ||
+    canAccessSection(staffAccess.role, staffAccess.permissions, section);
+  const currentRoleMeta = getRoleMeta(staffAccess.role);
   const currentItem = SIDEBAR_ITEMS.find((i) => i.id === section) || SIDEBAR_ITEMS[0];
   const unreadMessagesCount = messages.filter((m) => m.status === 'new').length;
   const pendingAdmissionsCount = admissions.filter((a) => a.status === 'pending').length;
@@ -442,9 +495,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
       </div>
 
-      {/* Exact 13 Sidebar Menu Items */}
+      {/* Permission-Filtered Sidebar Menu Items */}
       <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-        {SIDEBAR_ITEMS.map((item) => {
+        {allowedSidebarItems.map((item) => {
           const active = section === item.id;
           const badgeCount =
             item.id === 'messages'
@@ -642,7 +695,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <p className="text-xs font-bold text-[#0B2545] truncate max-w-[140px]">
                   {ext.adminSettings.profileName || user.displayName || 'Admin'}
                 </p>
-                <p className="text-[10px] text-slate-500 truncate max-w-[140px]">{user.email}</p>
+                <p className="text-[10px] font-semibold text-[#A68432] truncate max-w-[140px]">
+                  {isOm ? currentRoleMeta.labelOm : currentRoleMeta.labelEn}
+                </p>
               </div>
             </div>
           </div>
@@ -658,7 +713,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'dashboard' && (
+          {!canViewActiveSection && (
+            <div className="bg-white border border-rose-200 rounded-2xl p-10 text-center space-y-3">
+              <ShieldCheck className="w-10 h-10 text-rose-500 mx-auto" />
+              <h2 className="text-lg font-bold text-[#0B2545]">
+                {isOm ? 'Hayyama Hin Qabdan' : 'Access Restricted'}
+              </h2>
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
+                {isOm
+                  ? `Gaheen keessan (${currentRoleMeta.labelOm}) kutaa kana banuuf hayyama hin qabu.`
+                  : `Your role (${currentRoleMeta.labelEn}) does not include permission for this section. Contact a Super Administrator if you need access.`}
+              </p>
+            </div>
+          )}
+
+          {canViewActiveSection && section === 'dashboard' && (
             <Suspense fallback={<AdminPanelFallback />}>
               <AdminOverview
                 teachers={teachers}
@@ -675,7 +744,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </Suspense>
           )}
 
-          {section === 'courses' && (
+          {canViewActiveSection && section === 'courses' && (
             <CoursesModule
               courses={ext.courses}
               onRefresh={refreshAll}
@@ -683,7 +752,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'live-sessions' && (
+          {canViewActiveSection && section === 'live-sessions' && (
             <LiveSessionsModule
               sessions={ext.liveSessions}
               courses={ext.courses}
@@ -693,7 +762,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'teachers' && (
+          {canViewActiveSection && section === 'teachers' && (
             <TeachersModule
               teachers={teachers}
               userProfiles={userProfiles}
@@ -702,7 +771,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'students' && (
+          {canViewActiveSection && section === 'students' && (
             <StudentsModule
               userProfiles={userProfiles}
               onRefresh={refreshAll}
@@ -710,13 +779,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'finance' && (
+          {canViewActiveSection && section === 'analytics' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <StudentPerformanceAnalytics
+                lang={lang}
+                mode="admin"
+                students={userProfiles.filter((u) => u.role === 'student')}
+              />
+            </Suspense>
+          )}
+
+          {canViewActiveSection && section === 'finance' && (
             <Suspense fallback={<AdminPanelFallback />}>
               <AdminFinanceModule lang={lang} onNotify={notify} />
             </Suspense>
           )}
 
-          {section === 'id-cards' && (
+          {canViewActiveSection && section === 'id-cards' && (
             <Suspense fallback={<AdminPanelFallback />}>
               <IdCardGeneratorModule
                 lang={lang}
@@ -731,13 +810,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </Suspense>
           )}
 
-          {section === 'board' && (
+          {canViewActiveSection && section === 'board' && (
             <Suspense fallback={<AdminPanelFallback />}>
               <BoardManagementModule lang={lang} mode="admin" onNotify={notify} />
             </Suspense>
           )}
 
-          {section === 'reports' && (
+          {canViewActiveSection && section === 'reports' && (
             <Suspense fallback={<AdminPanelFallback />}>
               <AdminReportsModule
                 lang={lang}
@@ -752,7 +831,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </Suspense>
           )}
 
-          {section === 'videos' && (
+          {canViewActiveSection && section === 'videos' && (
             <VideosModule
               videos={ext.videos}
               courses={ext.courses}
@@ -761,7 +840,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'books' && (
+          {canViewActiveSection && section === 'books' && (
             <BooksModule
               books={ext.books}
               onRefresh={refreshAll}
@@ -769,7 +848,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'recordings' && (
+          {canViewActiveSection && section === 'recordings' && (
             <RecordingsModule
               courses={ext.courses}
               topics={ext.topics}
@@ -779,7 +858,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'homepage' && (
+          {canViewActiveSection && section === 'homepage' && (
             <HomepageCmsModule
               settings={settings}
               homepageCms={ext.homepageCms}
@@ -789,7 +868,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'announcements' && (
+          {canViewActiveSection && section === 'announcements' && (
             <AnnouncementsModule
               announcements={ext.announcements}
               onRefresh={refreshAll}
@@ -797,7 +876,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'messages' && (
+          {canViewActiveSection && section === 'messages' && (
             <MessagesModule
               messages={messages}
               onRefresh={refreshAll}
@@ -805,7 +884,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'admissions' && (
+          {canViewActiveSection && section === 'admissions' && (
             <AdmissionsModule
               admissions={admissions}
               settings={settings}
@@ -814,7 +893,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {section === 'settings' && (
+          {canViewActiveSection && section === 'roles' && (
+            <Suspense fallback={<AdminPanelFallback />}>
+              <RolesPermissionsModule
+                lang={lang}
+                actor={{
+                  uid: auth.currentUser?.uid || user.uid,
+                  email: auth.currentUser?.email || user.email || '',
+                }}
+                actorIsSuperAdmin={staffAccess.isSuperAdmin}
+                userProfiles={userProfiles}
+                onRefresh={refreshAll}
+                onNotify={notify}
+              />
+            </Suspense>
+          )}
+
+          {canViewActiveSection && section === 'settings' && (
             <AdminSettingsModule
               settings={ext.adminSettings}
               counts={{

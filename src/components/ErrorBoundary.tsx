@@ -37,6 +37,15 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={() => {
+                try {
+                  Object.keys(sessionStorage).forEach((k) => {
+                    if (k.startsWith('markaza_chunk_reload_')) {
+                      sessionStorage.removeItem(k);
+                    }
+                  });
+                } catch {
+                  // ignore storage errors
+                }
                 this.setState({ hasError: false, errorMessage: '' });
                 window.location.hash = '#/';
                 window.location.reload();

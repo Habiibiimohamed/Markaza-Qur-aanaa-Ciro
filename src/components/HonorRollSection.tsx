@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, BookOpen, CheckCircle2, Plus, Trophy, X } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Download, Plus, Trophy, X } from 'lucide-react';
 import { Language } from '../types';
 import {
   HonorRollEntry,
@@ -11,6 +11,10 @@ import {
 } from '../data/orgStore';
 import { TENANT_BRANCHES } from '../data/multiTenantData';
 import { SocialShareButton } from './SocialShareButton';
+import {
+  deriveTypedCertificateId,
+  downloadAchievementCertificatePdf,
+} from '../lib/certificatePdf';
 
 interface HonorRollSectionProps {
   lang: Language;
@@ -352,14 +356,46 @@ export const HonorRollSection: React.FC<HonorRollSectionProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>{entry.teacherName}</span>
                   </div>
-                  <SocialShareButton
-                    lang={lang}
-                    variant="compact"
-                    tone={isFull ? 'dark' : 'light'}
-                    title={`${entry.studentName} — ${entry.milestoneLabel}`}
-                    text={`${entry.juzCompleted}/30 Juz · ${entry.branchName}${entry.note ? ` — ${entry.note}` : ''}`}
-                    url={`${window.location.origin}${window.location.pathname}#/`}
-                  />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const certId = deriveTypedCertificateId('MQH', entry.id, `${entry.juzCompleted}`);
+                        downloadAchievementCertificatePdf({
+                          kind: 'hifz',
+                          certificateId: certId,
+                          studentName: entry.studentName,
+                          achievementTitle: entry.milestoneLabel,
+                          subtitle: entry.note,
+                          juzCompleted: entry.juzCompleted,
+                          riwayah: "Hafs 'an 'Asim",
+                          gradeLabel: entry.juzCompleted >= 30 ? 'Mumtaz (Hafiz Honors)' : 'Mumtaz (Excellent)',
+                          branchName: entry.branchName,
+                          teacherName: entry.teacherName,
+                          completionDate: entry.completedDate,
+                          institutionName: "Markaza Qur'aanaa",
+                          certificateStyle: 'hifz-gold',
+                        });
+                      }}
+                      title={isOm ? 'Waraqaa ragaa PDF buufadhu' : 'Download PDF certificate'}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        isFull
+                          ? 'bg-[#C8A44D] text-[#071A33] border-[#C8A44D] hover:bg-[#E5C97B]'
+                          : 'bg-[#0B2545] text-white border-[#0B2545] hover:bg-[#071A33]'
+                      }`}
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>PDF</span>
+                    </button>
+                    <SocialShareButton
+                      lang={lang}
+                      variant="compact"
+                      tone={isFull ? 'dark' : 'light'}
+                      title={`${entry.studentName} — ${entry.milestoneLabel}`}
+                      text={`${entry.juzCompleted}/30 Juz · ${entry.branchName}${entry.note ? ` — ${entry.note}` : ''}`}
+                      url={`${window.location.origin}${window.location.pathname}#/`}
+                    />
+                  </div>
                 </div>
               </div>
             </article>
